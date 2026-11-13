@@ -57,7 +57,7 @@ export function campaignSteps(c: CampaignDetail, actions: { openImport: () => vo
           ? { label: `Send ${plural(unscheduled, "booking request")}`, onClick: actions.openBooking }
           : declined > 0
             ? { label: `Reschedule ${plural(declined, "declined event")}`, to: `${base}?status=declined` }
-            : { label: "See who hasn't replied", to: `${base}?status=requested` },
+            : { label: "See who hasn't replied", to: `${base}?status=requested,no_response` },
     },
     {
       title: "Staff events",
@@ -76,7 +76,7 @@ export function campaignSteps(c: CampaignDetail, actions: { openImport: () => vo
       done: live.length > 0 && complete === live.length,
       next:
         needsResults > 0
-          ? { label: `Enter results for ${plural(needsResults, "event")}`, to: `/events?status=needs_results&campaign=${c.id}` }
+          ? { label: `Enter results for ${plural(needsResults, "event")}`, to: `/close-out?campaign=${c.id}` }
           : { label: "Results open after each event ends", to: base },
     },
     {

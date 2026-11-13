@@ -1,86 +1,101 @@
-import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useNavigate } from "react-router";
 import type { CampaignSummary, Client } from "../../shared/api.ts";
-import { CAMPAIGN_STATUSES, CAMPAIGN_STATUS_LABEL, type CampaignStatus } from "../../shared/domain.ts";
+import { CAMPAIGN_STATUSES, CAMPAIGN_STATUS_LABEL, GOAL_LABEL, PRIMARY_GOALS } from "../../shared/domain.ts";
 import { useApi } from "../api.ts";
 import { CampaignTable } from "../components.tsx";
-import { Button, ButtonLink, Field, Select } from "../ui/controls.tsx";
-import { LoadError, Loading } from "../ui/data.tsx";
+import { Button, ButtonLink } from "../ui/controls.tsx";
+import { LoadError, Loading, useSelection } from "../ui/data.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
+import { type FilterDef, useFilters } from "../ui/filters.ts";
+import { CompareIcon, PlusIcon } from "../ui/icons.tsx";
 import { PageHeader } from "../ui/layout.tsx";
+import { numberBounds, PERCENT_UNIT } from "../ui/RangeSlider.tsx";
+import { SelectionBar } from "../ui/SelectionBar.tsx";
+import { CAMPAIGN_TONE } from "../ui/tones.ts";
+
+const PERCENT_STEP = 0.05;
 
 export function CampaignsPage() {
   const campaigns = useApi<CampaignSummary[]>("/campaigns");
   const clients = useApi<Client[]>("/clients");
-  const [params, setParams] = useSearchParams();
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const selection = useSelection();
   const navigate = useNavigate();
-  const client = params.get("client") ?? "";
-  const status = (params.get("status") ?? "") as CampaignStatus | "";
 
-  const setFilter = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
-  };
-
-  const toggle = (id: number) =>
-    setSelected((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const all = campaigns.data ?? [];
+  const defs: FilterDef<CampaignSummary>[] = [
+    {
+      kind: "multi",
+      key: "status",
+      label: "Status",
+      options: CAMPAIGN_STATUSES.map((s) => ({ value: s, label: CAMPAIGN_STATUS_LABEL[s], tone: CAMPAIGN_TONE[s] })),
+      get: (c) => c.status,
+    },
+    {
+      kind: "multi",
+      key: "client",
+      label: "Client",
+      options: (clients.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+      get: (c) => c.client_id,
+    },
+    { kind: "date", key: "dates", label: "Dates", get: (c) => ({ from: c.start_date, to: c.end_date }) },
+    {
+      kind: "multi",
+      key: "goal",
+      label: "Primary goal",
+      options: PRIMARY_GOALS.map((g) => ({ value: g, label: GOAL_LABEL[g] })),
+      get: (c) => c.primary_goal,
+    },
+    {
+      kind: "number",
+      key: "budget",
+      label: "Budget used",
+      ...numberBounds(
+        all.map((c) => c.metrics.budgetUtilization),
+        PERCENT_STEP,
+      ),
+      step: PERCENT_STEP,
+      unit: PERCENT_UNIT,
+      get: (c) => c.metrics.budgetUtilization,
+    },
+    {
+      kind: "number",
+      key: "margin",
+      label: "Margin to date",
+      ...numberBounds(
+        all.map((c) => c.metrics.profitMargin),
+        PERCENT_STEP,
+      ),
+      step: PERCENT_STEP,
+      unit: PERCENT_UNIT,
+      get: (c) => c.metrics.profitMargin,
+    },
+  ];
+  const filters = useFilters(defs, (c) => `${c.name} ${c.client_name}`);
 
   if (campaigns.isPending) return <Loading />;
   if (campaigns.error) return <LoadError error={campaigns.error} />;
-  const rows = campaigns.data.filter(
-    (c) => (!client || c.client_id === Number(client)) && (!status || c.status === status),
-  );
+  const rows = filters.apply(campaigns.data);
+  const count = selection.selected.size;
 
   return (
     <>
       <PageHeader
         title="Campaigns"
         actions={
-          <>
-            <Button disabled={selected.size < 2} onClick={() => navigate(`/compare?ids=${[...selected].join(",")}`)}>
-              Compare {selected.size > 0 ? `(${selected.size})` : ""}
-            </Button>
-            <ButtonLink to="/campaigns/new" variant="primary">
-              New campaign
-            </ButtonLink>
-          </>
+          <ButtonLink to="/campaigns/new" variant="primary">
+            <PlusIcon aria-hidden="true" />
+            New campaign
+          </ButtonLink>
         }
       />
-      <div className="row">
-        <Field label="Client">
-          {(p) => (
-            <Select {...p} value={client} onChange={(e) => setFilter("client", e.target.value)}>
-              <option value="">All clients</option>
-              {clients.data?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Status">
-          {(p) => (
-            <Select {...p} value={status} onChange={(e) => setFilter("status", e.target.value)}>
-              <option value="">Any status</option>
-              {CAMPAIGN_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {CAMPAIGN_STATUS_LABEL[s]}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-      </div>
-      <p className="small muted">Select two or more campaigns to compare them side by side.</p>
-      <CampaignTable campaigns={rows} selectable selected={selected} onToggle={toggle} />
+      <FilterBar filters={filters} searchLabel="Search campaigns" count={`${rows.length} campaign${rows.length === 1 ? "" : "s"}`} />
+      <CampaignTable campaigns={rows} selection={selection} empty={campaigns.data.length === 0 ? "No campaigns yet." : "No campaigns match."} />
+      <SelectionBar count={count} noun="campaign" onClear={selection.clear}>
+        <Button variant="primary" disabled={count < 2} onClick={() => navigate(`/compare?ids=${[...selection.selected].join(",")}`)}>
+          <CompareIcon aria-hidden="true" />
+          {count < 2 ? "Select another to compare" : `Compare ${count}`}
+        </Button>
+      </SelectionBar>
     </>
   );
 }

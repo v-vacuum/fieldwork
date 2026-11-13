@@ -1,78 +1,67 @@
-import { useCallback } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, type To } from "react-router";
 import type { CampaignSummary, EventSummary } from "../shared/api.ts";
 import { HEADLINE_KPI_LABEL, type PrimaryGoal } from "../shared/domain.ts";
 import { day, money, pct, timeRange, unitMoney } from "./format.ts";
-import { CampaignStatusBadge, type Column, EventStatusBadge, Table } from "./ui/data.tsx";
+import { CampaignStatusBadge, type Column, EventStatusBadge, type Selection, Table } from "./ui/data.tsx";
+import { useLiveSearchParams } from "./ui/searchParams.ts";
+import { ATTENTION_TONE } from "./ui/tones.ts";
+
+/** Address that opens the event side panel over whatever page is showing. */
+export function useEventHref(): (id: number) => To {
+  const [params] = useLiveSearchParams();
+  return (id) => {
+    const next = new URLSearchParams(params);
+    next.set("event", String(id));
+    return { search: next.toString() };
+  };
+}
 
 /** Opens the event side panel over whatever page is showing. */
 export function useOpenEvent() {
-  const [params, setParams] = useSearchParams();
-  return useCallback(
-    (id: number) => {
-      const next = new URLSearchParams(params);
-      next.set("event", String(id));
-      setParams(next);
-    },
-    [params, setParams],
-  );
+  const [, updateParams] = useLiveSearchParams();
+  return (id: number) => updateParams((next) => next.set("event", String(id)));
 }
+
+const campaignColumns: Column<CampaignSummary>[] = [
+  { key: "campaign", header: "Campaign", primary: true, cell: (c) => c.name, secondary: (c) => c.client_name },
+  { key: "status", header: "Status", cell: (c) => <CampaignStatusBadge status={c.status} /> },
+  {
+    key: "completion",
+    header: "Completion",
+    numeric: true,
+    cell: (c) => `${c.metrics.completeEvents}/${c.metrics.plannedEvents} · ${pct(c.metrics.completion)}`,
+  },
+  { key: "budget", header: "Budget used", numeric: true, cell: (c) => pct(c.metrics.budgetUtilization) },
+  { key: "margin", header: "Margin to date", numeric: true, cell: (c) => pct(c.metrics.profitMargin) },
+  {
+    key: "headline",
+    header: "Headline KPI",
+    numeric: true,
+    cell: (c) => <HeadlineValue goal={c.primary_goal} value={c.metrics.headline} />,
+  },
+];
 
 export function CampaignTable({
   campaigns,
-  selectable,
-  selected,
-  onToggle,
+  selection,
+  empty = "No campaigns yet.",
 }: {
   campaigns: CampaignSummary[];
-  selectable?: boolean;
-  selected?: Set<number>;
-  onToggle?: (id: number) => void;
+  selection?: Selection;
+  empty?: string;
 }) {
-  const columns: Column<CampaignSummary>[] = [
-    ...(selectable
-      ? [
-          {
-            key: "select",
-            header: <span className="sr-only">Compare</span>,
-            cell: (c: CampaignSummary) => (
-              <input
-                type="checkbox"
-                aria-label={`Compare ${c.name}`}
-                checked={selected?.has(c.id) ?? false}
-                onChange={() => onToggle?.(c.id)}
-              />
-            ),
-          },
-        ]
-      : []),
-    { key: "client", header: "Client", cell: (c) => c.client_name },
-    {
-      key: "campaign",
-      header: "Campaign",
-      cell: (c) => (
-        <Link to={`/campaigns/${c.id}`} className="bold">
-          {c.name}
-        </Link>
-      ),
-    },
-    { key: "status", header: "Status", cell: (c) => <CampaignStatusBadge status={c.status} /> },
-    {
-      key: "completion",
-      header: "Completion",
-      numeric: true,
-      cell: (c) => `${c.metrics.completeEvents}/${c.metrics.plannedEvents} · ${pct(c.metrics.completion)}`,
-    },
-    { key: "budget", header: "Budget used", numeric: true, cell: (c) => pct(c.metrics.budgetUtilization) },
-    { key: "margin", header: "Margin to date", numeric: true, cell: (c) => pct(c.metrics.profitMargin) },
-    {
-      key: "headline",
-      header: "Headline KPI",
-      numeric: true,
-      cell: (c) => <HeadlineValue goal={c.primary_goal} value={c.metrics.headline} />,
-    },
-  ];
-  return <Table columns={columns} rows={campaigns} rowKey={(c) => c.id} empty="No campaigns yet." caption="Campaigns" />;
+  return (
+    <Table
+      columns={campaignColumns}
+      rows={campaigns}
+      rowKey={(c) => c.id}
+      rowHref={(c) => `/campaigns/${c.id}`}
+      empty={empty}
+      caption="Campaigns"
+      selection={selection}
+      rowLabel={(c) => c.name}
+    />
+  );
 }
 
 export function HeadlineValue({ goal, value }: { goal: PrimaryGoal; value: number | null }) {
@@ -86,64 +75,66 @@ export function HeadlineValue({ goal, value }: { goal: PrimaryGoal; value: numbe
 export function EventTable({
   events,
   showCampaign,
-  selectable,
-  selected,
-  onToggle,
+  hideStore,
+  selection,
   empty = "No events match.",
 }: {
   events: EventSummary[];
   showCampaign?: boolean;
-  selectable?: boolean;
-  selected?: Set<number>;
-  onToggle?: (id: number) => void;
+  /** For a store's own page, where every row would repeat it. The date names the row instead. */
+  hideStore?: boolean;
+  selection?: Selection;
   empty?: string;
 }) {
-  const openEvent = useOpenEvent();
+  const eventHref = useEventHref();
   const columns: Column<EventSummary>[] = [
-    ...(selectable
+    {
+      key: "date",
+      header: "Date",
+      primary: hideStore,
+      cell: (e) => <span className="nowrap">{day(e.date)}</span>,
+      secondary: (e) => <span className="nowrap tabular">{timeRange(e.start_time, e.end_time)}</span>,
+    },
+    ...(hideStore
+      ? []
+      : [{ key: "location", header: "Store", primary: true, cell: (e: EventSummary) => e.location_name, secondary: (e: EventSummary) => e.location_city }]),
+    ...(showCampaign
       ? [
           {
-            key: "select",
-            header: <span className="sr-only">Select</span>,
-            cell: (e: EventSummary) => (
-              <input
-                type="checkbox"
-                aria-label={`Select ${e.location_name} on ${e.date}`}
-                checked={selected?.has(e.id) ?? false}
-                onChange={() => onToggle?.(e.id)}
-              />
-            ),
+            key: "campaign",
+            header: "Campaign",
+            cell: (e: EventSummary) => <Link to={`/campaigns/${e.campaign_id}`}>{e.campaign_name}</Link>,
+            secondary: (e: EventSummary) => e.client_name,
           },
         ]
       : []),
-    {
-      key: "location",
-      header: "Location",
-      cell: (e) => (
-        <button type="button" className="link-button bold" onClick={() => openEvent(e.id)}>
-          {e.location_name}
-        </button>
-      ),
-    },
-    { key: "city", header: "City", cell: (e) => e.location_city },
-    ...(showCampaign
-      ? [{ key: "campaign", header: "Campaign", cell: (e: EventSummary) => <Link to={`/campaigns/${e.campaign_id}`}>{e.campaign_name}</Link> }]
-      : []),
-    { key: "date", header: "Date", cell: (e) => <span className="nowrap">{day(e.date)}</span> },
-    { key: "time", header: "Time", cell: (e) => <span className="nowrap">{timeRange(e.start_time, e.end_time)}</span> },
-    { key: "status", header: "Status", cell: (e) => <EventStatusBadge status={e.status} /> },
+    { key: "status", header: "Status", cell: (e) => <EventStatusBadge event={e} /> },
     {
       key: "cost",
       header: "Cost / budget",
       numeric: true,
       cell: (e) => (
-        <span className={e.metrics.overBudget ? "bold" : undefined}>
-          {money(e.metrics.cost)} <span className="muted">/ {money(e.cost_budget)}</span>
+        <span>
+          <span className={e.metrics.overBudget ? "bold tone-text" : undefined} data-tone={ATTENTION_TONE.over_budget}>
+            {money(e.metrics.cost)}
+          </span>{" "}
+          <span className="muted">/ {money(e.cost_budget)}</span>
           {e.metrics.overBudget && <span className="sr-only"> (over budget)</span>}
         </span>
       ),
     },
     { key: "headline", header: "Headline KPI", numeric: true, cell: (e) => <HeadlineValue goal={e.primary_goal} value={e.metrics.headline} /> },
   ];
-  return <Table columns={columns} rows={events} rowKey={(e) => e.id} onRowClick={(e) => openEvent(e.id)} empty={empty} caption="Events" />;
+  return (
+    <Table
+      columns={columns}
+      rows={events}
+      rowKey={(e) => e.id}
+      rowHref={(e) => eventHref(e.id)}
+      empty={empty}
+      caption="Events"
+      selection={selection}
+      rowLabel={(e) => `${e.location_name} on ${e.date}`}
+    />
+  );
 }

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink, Route, Routes, useLocation, useParams } from "react-router";
+import { Navigate, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import type { EventStatus } from "../shared/domain.ts";
 import { useApi } from "./api.ts";
 import { AiPanel } from "./pages/AiPanel.tsx";
 import { CampaignPage } from "./pages/CampaignPage.tsx";
 import { CampaignsPage } from "./pages/CampaignsPage.tsx";
 import { ComparePage } from "./pages/ComparePage.tsx";
 import { EventPanel } from "./pages/EventPanel.tsx";
-import { EventsPage } from "./pages/EventsPage.tsx";
+import { CloseOutPage, EventsPage } from "./pages/EventsPage.tsx";
 import { LocationPage, LocationsPage } from "./pages/LocationsPage.tsx";
 import { NewCampaignPage } from "./pages/NewCampaignPage.tsx";
 import { OverviewPage } from "./pages/OverviewPage.tsx";
@@ -14,18 +15,34 @@ import { RespondPage } from "./pages/RespondPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { StaffPage } from "./pages/StaffPage.tsx";
 import { THEMES, THEME_LABEL, type Theme, useTheme } from "./theme.ts";
-import { Button, Field, Select } from "./ui/controls.tsx";
+import { IconButton } from "./ui/controls.tsx";
 import { Loading } from "./ui/data.tsx";
+import {
+  AskIcon,
+  CalendarIcon,
+  CampaignIcon,
+  DarkIcon,
+  LightIcon,
+  MenuIcon,
+  OverviewIcon,
+  SettingsIcon,
+  StaffIcon,
+  StoreIcon,
+  SystemIcon,
+} from "./ui/icons.tsx";
+import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 
 type Agency = { name: string; logo_data_url: string | null };
 
 const NAV = [
-  { to: "/", label: "Overview", end: true },
-  { to: "/campaigns", label: "Campaigns" },
-  { to: "/events", label: "Events" },
-  { to: "/locations", label: "Locations" },
-  { to: "/staff", label: "Staff" },
+  { to: "/", label: "Overview", icon: OverviewIcon, end: true },
+  { to: "/campaigns", label: "Campaigns", icon: CampaignIcon },
+  { to: "/calendar", label: "Calendar", icon: CalendarIcon },
+  { to: "/stores", label: "Stores", icon: StoreIcon },
+  { to: "/staff", label: "Staff", icon: StaffIcon },
 ];
+
+const THEME_ICON: Record<Theme, typeof LightIcon> = { light: LightIcon, dark: DarkIcon, system: SystemIcon };
 
 export function App() {
   const location = useLocation();
@@ -48,21 +65,26 @@ function Workspace() {
 
 function ThemePicker() {
   const [theme, setTheme] = useTheme();
-  return (
-    <div className="nav-meta">
-      <Field label="Appearance">
-        {(p) => (
-          <Select {...p} value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
-            {THEMES.map((t) => (
-              <option key={t} value={t}>
-                {THEME_LABEL[t]}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-    </div>
-  );
+  const segments = THEMES.map((t) => {
+    const Icon = THEME_ICON[t];
+    return { value: t, label: THEME_LABEL[t], icon: <Icon aria-hidden="true" /> };
+  });
+  return <SegmentedControl label="Appearance" segments={segments} value={theme} onChange={setTheme} />;
+}
+
+/** Keeps links to the old event list working: its close-out view is now its own page. */
+function EventsRedirect() {
+  const [params] = useSearchParams();
+  const next = new URLSearchParams(params);
+  const closingOut = params.get("status") === ("needs_results" satisfies EventStatus);
+  if (closingOut) next.delete("status");
+  return <Navigate replace to={{ pathname: closingOut ? "/close-out" : "/calendar", search: next.toString() }} />;
+}
+
+function LocationsRedirect() {
+  const { id } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate replace to={{ pathname: id ? `/stores/${id}` : "/stores", search, hash }} />;
 }
 
 /** Campaign pages keep selection and dialog state, so each campaign gets a fresh instance. */
@@ -99,23 +121,26 @@ function Shell({ agency }: { agency: Agency }) {
       </a>
       <header className="mobile-bar">
         <span className="bold">{agency.name}</span>
-        <Button ref={menuButton} variant="ghost" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen((o) => !o)}>
-          Menu
-        </Button>
+        <IconButton ref={menuButton} label="Menu" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen((o) => !o)}>
+          <MenuIcon aria-hidden="true" />
+        </IconButton>
       </header>
       {navOpen && <button type="button" className="nav-scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setNavOpen(false)} />}
       <nav ref={navRef} id="sidebar" className="sidebar" data-open={navOpen} aria-label="Main">
         <div className="sidebar-brand">{agency.name}</div>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">
+            <n.icon aria-hidden="true" />
             {n.label}
           </NavLink>
         ))}
         <div className="sidebar-foot">
           <button type="button" className="nav-link button-reset" aria-expanded={aiOpen} onClick={() => setAiOpen(true)}>
+            <AskIcon aria-hidden="true" />
             Ask a question
           </button>
           <NavLink to="/settings" className="nav-link">
+            <SettingsIcon aria-hidden="true" />
             Settings
           </NavLink>
           <ThemePicker />
@@ -128,9 +153,13 @@ function Shell({ agency }: { agency: Agency }) {
           <Route path="/campaigns/new" element={<NewCampaignPage />} />
           <Route path="/campaigns/:id" element={<CampaignRoute />} />
           <Route path="/compare" element={<ComparePage />} />
-          <Route path="/events" element={<EventsPage />} />
-          <Route path="/locations" element={<LocationsPage />} />
-          <Route path="/locations/:id" element={<LocationPage />} />
+          <Route path="/calendar" element={<EventsPage />} />
+          <Route path="/close-out" element={<CloseOutPage />} />
+          <Route path="/stores" element={<LocationsPage />} />
+          <Route path="/stores/:id" element={<LocationPage />} />
+          <Route path="/events" element={<EventsRedirect />} />
+          <Route path="/locations" element={<LocationsRedirect />} />
+          <Route path="/locations/:id" element={<LocationsRedirect />} />
           <Route path="/staff" element={<StaffPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<p>Page not found.</p>} />

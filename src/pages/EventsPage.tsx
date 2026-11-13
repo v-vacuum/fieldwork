@@ -1,130 +1,60 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
-import type { CampaignSummary, Client, CloseOutRow, EventSummary, Location } from "../../shared/api.ts";
-import {
-  EVENT_STATUSES,
-  EVENT_STATUS_LABEL,
-  EXPENSE_CATEGORIES,
-  EXPENSE_CATEGORY_LABEL,
-  type EventStatus,
-  type ExpenseCategory,
-  GOAL_LABEL,
-  type PrimaryGoal,
-} from "../../shared/domain.ts";
+import type { CloseOutRow, EventSummary } from "../../shared/api.ts";
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABEL, type ExpenseCategory, GOAL_LABEL, type PrimaryGoal } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
 import { EventTable, useOpenEvent } from "../components.tsx";
+import { eventFilterDefs, eventSearchText } from "../eventFilters.ts";
 import { day } from "../format.ts";
-import { Button, Field, Input, Select } from "../ui/controls.tsx";
+import { Button } from "../ui/controls.tsx";
 import { Empty, LoadError, Loading } from "../ui/data.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
+import { useFilters } from "../ui/filters.ts";
 import { PageHeader, Section } from "../ui/layout.tsx";
 
-const FILTERS = ["status", "campaign", "client", "location", "from", "to"] as const;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const MAX_DATE = "9999-12-31";
-
 export function EventsPage() {
-  const [params, setParams] = useSearchParams();
-  const campaigns = useApi<CampaignSummary[]>("/campaigns");
-  const clients = useApi<Client[]>("/clients");
-  const locations = useApi<Location[]>("/locations");
-  const status = params.get("status") as EventStatus | null;
-  const query = new URLSearchParams();
-  for (const f of FILTERS) {
-    const v = params.get(f);
-    if (v) query.set(f, v);
-  }
-
-  const setFilter = (key: (typeof FILTERS)[number], value: string) => {
-    // Date inputs report partial values while typing; only complete dates filter.
-    if ((key === "from" || key === "to") && value && !ISO_DATE.test(value)) return;
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
-  };
-
+  const q = useApi<EventSummary[]>("/events");
+  const filters = useFilters(eventFilterDefs(q.data ?? []), eventSearchText);
+  if (q.isPending) return <Loading />;
+  if (q.error) return <LoadError error={q.error} />;
+  const rows = filters.apply(q.data);
   return (
     <>
-      <PageHeader title={status === "needs_results" ? "Close out events" : "Events"} />
-      <div className="row row-bottom">
-        <Field label="Status">
-          {(p) => (
-            <Select {...p} value={status ?? ""} onChange={(e) => setFilter("status", e.target.value)}>
-              <option value="">Any status</option>
-              {EVENT_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {EVENT_STATUS_LABEL[s]}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Client">
-          {(p) => (
-            <Select {...p} value={params.get("client") ?? ""} onChange={(e) => setFilter("client", e.target.value)}>
-              <option value="">All clients</option>
-              {clients.data?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Campaign">
-          {(p) => (
-            <Select {...p} value={params.get("campaign") ?? ""} onChange={(e) => setFilter("campaign", e.target.value)}>
-              <option value="">All campaigns</option>
-              {campaigns.data?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Location">
-          {(p) => (
-            <Select {...p} value={params.get("location") ?? ""} onChange={(e) => setFilter("location", e.target.value)}>
-              <option value="">All locations</option>
-              {locations.data?.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="From">{(p) => <Input {...p} type="date" max={MAX_DATE} value={params.get("from") ?? ""} onChange={(e) => setFilter("from", e.target.value)} />}</Field>
-        <Field label="To">{(p) => <Input {...p} type="date" max={MAX_DATE} value={params.get("to") ?? ""} onChange={(e) => setFilter("to", e.target.value)} />}</Field>
-        {query.size > 0 && (
-          <Button variant="ghost" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
-            Clear filters
-          </Button>
-        )}
-      </div>
-      {status === "needs_results" ? (
-        <CloseOutGrid key={query.toString()} query={query.toString()} />
-      ) : (
-        <EventList query={query.toString()} />
-      )}
+      <PageHeader title="Calendar" />
+      <FilterBar filters={filters} searchLabel="Search events" count={`${rows.length} event${rows.length === 1 ? "" : "s"}`} />
+      <EventTable events={rows} showCampaign />
     </>
   );
 }
 
-function EventList({ query }: { query: string }) {
-  const q = useApi<EventSummary[]>(`/events${query ? `?${query}` : ""}`);
+export function CloseOutPage() {
+  const q = useApi<CloseOutRow[]>("/close-out");
+  const [saved, setSaved] = useState<Map<number, CloseOutRow>>(new Map());
+  const waiting = q.data ?? [];
+  // Rows stay in place after saving (marked saved) so the coordinator keeps their position while working down the list.
+  const rows = [...waiting, ...[...saved.values()].filter((r) => !waiting.some((x) => x.id === r.id))].sort(
+    (a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time) || a.id - b.id,
+  );
+  const filters = useFilters(eventFilterDefs(rows, ["campaign", "client", "location", "date"]), eventSearchText);
   if (q.isPending) return <Loading />;
   if (q.error) return <LoadError error={q.error} />;
+  const shown = filters.apply(rows);
+  const left = filters.apply(waiting).length;
+
+  const groups = new Map<number, CloseOutRow[]>();
+  for (const r of shown) groups.set(r.campaign_id, [...(groups.get(r.campaign_id) ?? []), r]);
+
   return (
     <>
-      <p className="small muted">{q.data.length} events</p>
-      <EventTable events={q.data} showCampaign />
+      <PageHeader title="Close out" />
+      <FilterBar filters={filters} searchLabel="Search events" count={`${left} to close out`} />
+      {shown.length === 0 && <Empty>{rows.length === 0 ? "No events are waiting for results." : "No events match."}</Empty>}
+      <div className="stack">
+        {[...groups.values()].map((list) => (
+          <Section key={list[0].campaign_id} title={list[0].campaign_name} actions={<span className="muted">{list[0].client_name}</span>}>
+            <CampaignGrid rows={list} saved={saved} onSaved={(row) => setSaved((s) => new Map(s).set(row.id, row))} />
+          </Section>
+        ))}
+      </div>
     </>
   );
 }
@@ -157,41 +87,7 @@ const RESULT_LABEL: Record<(typeof RESULT_FIELDS)[number], string> = { ...GOAL_L
 const isNonNegative = (s: string) => s.trim() === "" || (Number.isFinite(Number(s)) && Number(s) >= 0);
 const isCount = (s: string) => s.trim() === "" || (Number.isInteger(Number(s)) && Number(s) >= 0);
 
-/**
- * Spreadsheet-style close-out. Rows stay in place after saving (marked saved) so the
- * coordinator keeps their position while working down the list.
- */
-function CloseOutGrid({ query }: { query: string }) {
-  const params = new URLSearchParams(query);
-  params.delete("status");
-  const q = useApi<CloseOutRow[]>(`/close-out${params.size > 0 ? `?${params}` : ""}`);
-  const [saved, setSaved] = useState<Map<number, CloseOutRow>>(new Map());
-
-  if (q.isPending) return <Loading />;
-  if (q.error) return <LoadError error={q.error} />;
-  const rows = [...q.data, ...[...saved.values()].filter((r) => !q.data.some((x) => x.id === r.id))].sort(
-    (a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time) || a.id - b.id,
-  );
-  if (rows.length === 0) return <Empty>No events are waiting for results.</Empty>;
-
-  const groups = new Map<number, CloseOutRow[]>();
-  for (const r of rows) groups.set(r.campaign_id, [...(groups.get(r.campaign_id) ?? []), r]);
-
-  return (
-    <div className="stack">
-      <p className="small muted">
-        {q.data.length} to close out. Fields marked * match the campaign’s primary goal and are required. Blank hours mean the shift ran as
-        scheduled. Use ↑ ↓ to move between rows, Tab across, and Enter to save a row.
-      </p>
-      {[...groups.values()].map((list) => (
-        <Section key={list[0].campaign_id} title={`${list[0].client_name} — ${list[0].campaign_name}`}>
-          <CampaignGrid rows={list} saved={saved} onSaved={(row) => setSaved((s) => new Map(s).set(row.id, row))} />
-        </Section>
-      ))}
-    </div>
-  );
-}
-
+/** Spreadsheet-style close-out: arrow keys move between rows, Tab across, Enter saves a row. */
 function CampaignGrid({ rows, saved, onSaved }: { rows: CloseOutRow[]; saved: Map<number, CloseOutRow>; onSaved: (row: CloseOutRow) => void }) {
   const items = rows[0].items;
   const goal: PrimaryGoal = rows[0].primary_goal;
@@ -230,7 +126,11 @@ function CampaignGrid({ rows, saved, onSaved }: { rows: CloseOutRow[]; saved: Ma
             {RESULT_FIELDS.map((f) => (
               <th key={f} scope="col" className="num">
                 {RESULT_LABEL[f]}
-                {f === goal ? " *" : ""}
+                {f === goal && (
+                  <abbr className="required-mark" title="Required: the campaign's primary goal">
+                    *
+                  </abbr>
+                )}
               </th>
             ))}
             <th scope="col">Notes</th>

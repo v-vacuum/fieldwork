@@ -36,7 +36,7 @@ export function ComparePage() {
   if (q.error) return <LoadError error={q.error} />;
   return (
     <>
-      <PageHeader eyebrow={<Link to="/campaigns">Campaigns</Link>} title="Compare campaigns" />
+      <PageHeader back={{ to: "/campaigns", label: "Campaigns" }} title="Compare campaigns" />
       {q.data.length < 2 ? (
         <Empty>Pick two or more campaigns on the campaigns page to compare.</Empty>
       ) : (
