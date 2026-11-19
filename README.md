@@ -25,11 +25,14 @@ Sign in with `demo@fieldwork.test` / `fieldwork`.
 | `RESEND_API_KEY` | unset | Sends real email through Resend. Unset: emails are logged to Settings → Email outbox |
 | `EMAIL_FROM` | `Fieldwork <onboarding@resend.dev>` | Sender address for Resend |
 | `ANTHROPIC_API_KEY` | unset | Turns on the "Ask a question" chat panel |
+| `SEED_DEMO` | `true` | An empty database is seeded with the demo agency on first boot. `false` starts blank |
 
 ## Production
 
 ```sh
 pnpm build && pnpm start
 ```
+
+Browser checks (server must be running): `npx tsx e2e/verify.ts <screenshot-dir>`.
 
 Sample CSV for import: `public/events-template.csv` (30 events, also downloadable from the import dialog).
