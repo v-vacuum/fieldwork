@@ -97,7 +97,7 @@ function Outbox() {
     { key: "sent", header: "Sent", cell: (m) => stamp(m.sent_at) },
     { key: "to", header: "To", cell: (m) => m.to_address || "—" },
     { key: "subject", header: "Subject", cell: (m) => <button type="button" className="link-button" onClick={() => setOpen(m)}>{m.subject}</button> },
-    { key: "via", header: "Delivery", cell: (m) => m.delivered_via },
+    { key: "via", header: "Delivery", cell: (m) => (m.delivered_via === "outbox" ? "Not sent (demo outbox)" : m.delivered_via === "resend" ? "Delivered" : m.delivered_via) },
   ];
   return (
     <Section title="Email outbox">

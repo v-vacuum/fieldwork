@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Agency, EmailRecord, LocationSummary, StaffSummary } from "../../shared/api.ts";
 import { isLive } from "../../shared/domain.ts";
 import { one, query } from "../db.ts";
-import { HttpError, id, money, notFound, parse } from "../http.ts";
+import { amount, id, notFound, parse } from "../http.ts";
 import { loadSnapshot, locationPerformance, staffConflicts } from "../metrics.ts";
 
 export const directory = Router();
@@ -92,7 +92,7 @@ directory.patch("/locations/:id", async (req, res) => {
 const staffFields = z.object({
   name: z.string().trim().min(1, "Name is required"),
   email: z.string().trim().default(""),
-  hourly_rate: money,
+  hourly_rate: amount,
 });
 
 directory.get("/staff", async (_req, res) => {
@@ -164,8 +164,7 @@ directory.patch("/settings", async (req, res) => {
 });
 
 directory.get("/emails", async (req, res) => {
-  const limit = Math.min(Number(req.query.limit ?? 100), 500);
-  if (!Number.isFinite(limit)) throw new HttpError(400, "Bad limit.");
+  const limit = parse(z.coerce.number().int().min(1).max(500).default(100), req.query.limit);
   res.json(
     await query<EmailRecord>(
       "select id, event_id, kind, to_address, subject, html, delivered_via, sent_at from emails order by sent_at desc, id desc limit $1",

@@ -63,6 +63,13 @@ export const COST_CATEGORY_LABEL: Record<CostCategory, string> = {
 
 export const NO_RESPONSE_DAYS = 3;
 
+/** Statuses from which a booking request can be (re)sent or the event marked confirmed. */
+export const BOOKABLE_STATUSES: readonly EventStatus[] = ["unscheduled", "requested", "declined"];
+/** Statuses where the location contact has an open request or answer. */
+export const BOOKED_STATUSES: readonly EventStatus[] = ["requested", "confirmed", "declined"];
+/** Statuses where results can be entered. */
+export const RESULT_STATUSES: readonly EventStatus[] = ["needs_results", "complete"];
+
 /** Statuses whose events count toward cost and planning. */
 export const isLive = (s: EventStatus) => s !== "cancelled";
 

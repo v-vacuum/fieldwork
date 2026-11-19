@@ -26,6 +26,7 @@ import {
   isLive,
   ratio,
 } from "../shared/domain.ts";
+import { day } from "../shared/format.ts";
 import { one, query } from "./db.ts";
 
 export async function agencyTimezone() {
@@ -257,14 +258,14 @@ export function inventoryUsage(snap: Snapshot, eventIds: number[], items: Invent
   const ids = new Set(eventIds);
   return items.map((item) => {
     let sent = 0;
-    let left = 0;
-    let used = 0;
+    let left: number | null = null;
+    let used: number | null = null;
     for (const r of snap.records) {
       if (r.item_id !== item.id || !ids.has(r.event_id)) continue;
       sent += r.quantity_sent;
       if (r.quantity_left != null) {
-        left += r.quantity_left;
-        used += r.quantity_sent - r.quantity_left;
+        left = (left ?? 0) + r.quantity_left;
+        used = (used ?? 0) + r.quantity_sent - r.quantity_left;
       }
     }
     return { item_id: item.id, item_name: item.name, sent, left, used };
@@ -331,7 +332,7 @@ export function attentionItems(snap: Snapshot): AttentionItem[] {
   const cutoff = Date.now() - NO_RESPONSE_DAYS * 86_400_000;
   const label = (e: EventRow) => {
     const s = snap.summarizeEvent(e);
-    return { title: `${s.location_name} · ${s.date}`, campaign: `${s.client_name} — ${s.campaign_name}` };
+    return { title: `${s.location_name} · ${day(s.date)}`, campaign: `${s.client_name} — ${s.campaign_name}` };
   };
   const eventHref = (e: EventRow) => `/campaigns/${e.campaign_id}?event=${e.id}`;
 
@@ -351,7 +352,7 @@ export function attentionItems(snap: Snapshot): AttentionItem[] {
     if (e.status === "confirmed" && (snap.assignmentsByEvent.get(e.id)?.length ?? 0) === 0) {
       items.push({ kind: "no_staff", title, detail: campaign, href: eventHref(e) });
     }
-    if (snap.eventMetrics.get(e.id)!.overBudget && snap.campaignById.get(e.campaign_id)!.status !== "completed") {
+    if (snap.eventMetrics.get(e.id)!.overBudget && e.status !== "complete" && snap.campaignById.get(e.campaign_id)!.status !== "completed") {
       const m = snap.eventMetrics.get(e.id)!;
       items.push({
         kind: "over_budget",
@@ -394,7 +395,7 @@ export function attentionItems(snap: Snapshot): AttentionItem[] {
     const { title } = label(e);
     items.push({
       kind: "double_booked",
-      title: `${snap.staffById.get(a.staff_id)!.name} · ${e.date}`,
+      title: `${snap.staffById.get(a.staff_id)!.name} · ${day(e.date)}`,
       detail: `Overlapping shifts, including ${title}`,
       href: eventHref(e),
     });

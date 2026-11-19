@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router";
-import { ApiError, api, useAction, useApi } from "./api.ts";
+import { useMutation } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Route, Routes, useLocation, useParams } from "react-router";
+import { ApiError, api, queryClient, useApi } from "./api.ts";
 import { AiPanel } from "./pages/AiPanel.tsx";
 import { CampaignPage } from "./pages/CampaignPage.tsx";
 import { CampaignsPage } from "./pages/CampaignsPage.tsx";
@@ -47,23 +48,50 @@ function AuthedApp() {
   return <Shell me={me.data} />;
 }
 
+/** Campaign pages keep selection and dialog state, so each campaign gets a fresh instance. */
+function CampaignRoute() {
+  const { id } = useParams();
+  return <CampaignPage key={id} />;
+}
+
 function Shell({ me }: { me: Me }) {
   const [navOpen, setNavOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const location = useLocation();
-  const logout = useAction(() => api("/logout", { method: "POST" }));
+  const navRef = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const logout = useMutation({
+    mutationFn: () => api("/logout", { method: "POST" }),
+    onSuccess: () => queryClient.clear(),
+  });
 
   useEffect(() => setNavOpen(false), [location.pathname]);
 
+  useEffect(() => {
+    if (!navOpen) return;
+    navRef.current?.querySelector<HTMLElement>("a, button")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setNavOpen(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [navOpen]);
+
   return (
     <div className="shell">
-      <div className="mobile-bar">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="mobile-bar">
         <span className="bold">{me.agency.name}</span>
-        <Button variant="ghost" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen((o) => !o)}>
+        <Button ref={menuButton} variant="ghost" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen((o) => !o)}>
           Menu
         </Button>
-      </div>
-      <nav id="sidebar" className="sidebar" data-open={navOpen} aria-label="Main">
+      </header>
+      {navOpen && <button type="button" className="nav-scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setNavOpen(false)} />}
+      <nav ref={navRef} id="sidebar" className="sidebar" data-open={navOpen} aria-label="Main">
         <div className="sidebar-brand">{me.agency.name}</div>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">
@@ -83,12 +111,12 @@ function Shell({ me }: { me: Me }) {
           <span className="small muted nav-meta">{me.email}</span>
         </div>
       </nav>
-      <main className="main">
+      <main id="main" className="main" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/campaigns" element={<CampaignsPage />} />
           <Route path="/campaigns/new" element={<NewCampaignPage />} />
-          <Route path="/campaigns/:id" element={<CampaignPage />} />
+          <Route path="/campaigns/:id" element={<CampaignRoute />} />
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/locations" element={<LocationsPage />} />

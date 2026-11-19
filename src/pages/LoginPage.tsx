@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, useAction } from "../api.ts";
+import { api, queryClient, useAction } from "../api.ts";
 import { Button, Field, FormError, Input } from "../ui/controls.tsx";
 
 const DEMO_EMAIL = "demo@fieldwork.test";
@@ -8,7 +8,10 @@ const DEMO_PASSWORD = "fieldwork";
 export function LoginPage() {
   const [email, setEmail] = useState(DEMO_EMAIL);
   const [password, setPassword] = useState(DEMO_PASSWORD);
-  const login = useAction(() => api("/login", { body: { email, password } }));
+  const login = useAction(async () => {
+    await api("/login", { body: { email, password } });
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "/me" });
+  });
 
   return (
     <main className="public stack">

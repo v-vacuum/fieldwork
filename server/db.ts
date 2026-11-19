@@ -19,6 +19,12 @@ export async function query<T>(text: string, params: unknown[] = []): Promise<T[
   return res.rows as T[];
 }
 
+/** Runs a write and returns how many rows it touched. */
+export async function execute(text: string, params: unknown[] = []): Promise<number> {
+  const res = await pool.query(text, params);
+  return res.rowCount ?? 0;
+}
+
 export async function one<T>(text: string, params: unknown[] = []): Promise<T | undefined> {
   const rows = await query<T>(text, params);
   return rows[0];

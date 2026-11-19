@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { CampaignDetail, CampaignSummary, Overview } from "../../shared/api.ts";
-import { CAMPAIGN_STATUSES, PRIMARY_GOALS, emptyBreakdown, isLive, ratio } from "../../shared/domain.ts";
+import { BOOKABLE_STATUSES, CAMPAIGN_STATUSES, PRIMARY_GOALS, emptyBreakdown, isLive, ratio } from "../../shared/domain.ts";
 import { one, query, tx } from "../db.ts";
 import { sendBookingRequest } from "../email.ts";
-import { HttpError, clockTime, count, id, isoDate, money, notFound, parse } from "../http.ts";
+import { HttpError, clockTime, count, id, isoDate, amount, notFound, parse } from "../http.ts";
 import {
   addBreakdown,
+  agencyToday,
   attentionItems,
   inventoryUsage,
   loadSnapshot,
@@ -20,8 +21,8 @@ const campaignFields = z.object({
   name: z.string().trim().min(1, "Name is required"),
   start_date: isoDate,
   end_date: isoDate,
-  client_pays: money,
-  cost_budget: money,
+  client_pays: amount,
+  cost_budget: amount,
   primary_goal: z.enum(PRIMARY_GOALS),
   planned_event_count: count,
   status: z.enum(CAMPAIGN_STATUSES),
@@ -41,7 +42,7 @@ const createCampaign = campaignFields
 campaigns.get("/overview", async (_req, res) => {
   const snap = await loadSnapshot();
   const weekEnd = addDays(snap.today, 7);
-  const counted = snap.campaigns.filter((c) => c.status !== "draft");
+  const counted = snap.campaigns.filter((c) => c.status !== "draft" && snap.campaignMetrics.get(c.id)!.liveEvents > 0);
   let pays = 0;
   let cost = 0;
   let budget = 0;
@@ -166,14 +167,14 @@ campaigns.patch("/campaigns/:id", async (req, res) => {
   );
   const keys = Object.keys(body) as (keyof typeof body)[];
   if (keys.length === 0) throw new HttpError(400, "Nothing to update.");
+  const current = await one<{ start_date: string; end_date: string }>("select start_date, end_date from campaigns where id = $1", [cid]);
+  if (!current) throw notFound("Campaign");
+  if ((body.end_date ?? current.end_date) < (body.start_date ?? current.start_date)) {
+    throw new HttpError(400, "End date must be on or after the start date.");
+  }
   const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(", ");
-  const row = await one<{ id: number; start_date: string; end_date: string }>(
-    `update campaigns set ${sets} where id = $1 returning id, start_date, end_date`,
-    [cid, ...keys.map((k) => body[k])],
-  );
-  if (!row) throw notFound("Campaign");
-  if (row.end_date < row.start_date) throw new HttpError(400, "End date must be on or after the start date.");
-  res.json(row);
+  await query(`update campaigns set ${sets} where id = $1`, [cid, ...keys.map((k) => body[k])]);
+  res.json({ ok: true });
 });
 
 campaigns.post("/campaigns/:id/duplicate", async (req, res) => {
@@ -222,7 +223,7 @@ const eventFields = z.object({
   date: isoDate,
   start_time: clockTime,
   end_time: clockTime,
-  cost_budget: money,
+  cost_budget: amount,
   notes: z.string().default(""),
 });
 
@@ -250,7 +251,7 @@ const csvRow = z
     city: z.string().trim().default(""),
     contact_name: z.string().trim().default(""),
     contact_email: z.string().trim().default(""),
-    cost_budget: money.default(0),
+    cost_budget: amount.default(0),
   })
   .refine((v) => v.end_time > v.start_time, { message: "End time must be after start time" });
 
@@ -265,21 +266,32 @@ campaigns.post("/campaigns/:id/import", async (req, res) => {
       throw new HttpError(400, `Row ${i + 2}: ${(err as Error).message}`);
     }
   });
-  let reused = 0;
+  const matched = new Set<number>();
+  const created = new Set<number>();
+  let updatedContacts = 0;
   await tx(async (db) => {
     for (const r of rows) {
-      const existing = await db.query<{ id: number }>(
-        "select id from locations where lower(name) = lower($1) and lower(address) = lower($2) and lower(city) = lower($3)",
+      const existing = await db.query<{ id: number; contact_name: string; contact_email: string }>(
+        "select id, contact_name, contact_email from locations where lower(name) = lower($1) and lower(address) = lower($2) and lower(city) = lower($3)",
         [r.location_name, r.address, r.city],
       );
-      let locationId = existing.rows[0]?.id;
-      if (locationId) reused++;
-      else {
-        const created = await db.query<{ id: number }>(
+      const found = existing.rows[0];
+      let locationId = found?.id;
+      if (found) {
+        if (!created.has(found.id)) matched.add(found.id);
+        const name = r.contact_name || found.contact_name;
+        const email = r.contact_email || found.contact_email;
+        if (name !== found.contact_name || email !== found.contact_email) {
+          await db.query("update locations set contact_name = $2, contact_email = $3 where id = $1", [found.id, name, email]);
+          updatedContacts++;
+        }
+      } else {
+        const inserted = await db.query<{ id: number }>(
           "insert into locations (name, address, city, contact_name, contact_email) values ($1, $2, $3, $4, $5) returning id",
           [r.location_name, r.address, r.city, r.contact_name, r.contact_email],
         );
-        locationId = created.rows[0].id;
+        locationId = inserted.rows[0].id;
+        created.add(locationId);
       }
       await db.query(
         "insert into events (campaign_id, location_id, date, start_time, end_time, cost_budget) values ($1, $2, $3, $4, $5, $6)",
@@ -288,18 +300,19 @@ campaigns.post("/campaigns/:id/import", async (req, res) => {
     }
   });
   if (body.split_budget) await splitBudget(cid);
-  res.status(201).json({ imported: rows.length, reusedLocations: reused });
+  res.status(201).json({ imported: rows.length, existingLocations: matched.size, newLocations: created.size, updatedContacts });
 });
 
 campaigns.post("/campaigns/:id/booking-requests", async (req, res) => {
   const cid = parse(id, req.params.id);
   const body = parse(z.object({ event_ids: z.array(id).optional() }), req.body ?? {});
+  const today = await agencyToday();
   const targets = body.event_ids?.length
     ? await query<{ id: number }>(
-        "select id from events where campaign_id = $1 and id = any($2) and status in ('unscheduled','requested','declined')",
-        [cid, body.event_ids],
+        "select id from events where campaign_id = $1 and id = any($2) and status = any($3) and date >= $4",
+        [cid, body.event_ids, BOOKABLE_STATUSES, today],
       )
-    : await query<{ id: number }>("select id from events where campaign_id = $1 and status = 'unscheduled'", [cid]);
+    : await query<{ id: number }>("select id from events where campaign_id = $1 and status = 'unscheduled' and date >= $2", [cid, today]);
   for (const e of targets) await sendBookingRequest(e.id);
   if (targets.length > 0) await query("update campaigns set status = 'active' where id = $1 and status = 'draft'", [cid]);
   res.json({ sent: targets.length });
@@ -324,22 +337,29 @@ campaigns.put("/inventory", async (req, res) => {
   const body = parse(
     z.object({
       records: z.array(
+        // Omitting quantity_left keeps the stored value; null clears it.
         z.object({ event_id: id, item_id: id, quantity_sent: count, quantity_left: count.nullable().optional() }),
       ),
     }),
     req.body,
   );
-  for (const r of body.records) {
-    if (r.quantity_left != null && r.quantity_left > r.quantity_sent) {
-      throw new HttpError(400, "Quantity left can't be more than quantity sent.");
+  await tx(async (db) => {
+    for (const r of body.records) {
+      const existing = await db.query<{ quantity_left: number | null }>(
+        "select quantity_left from inventory_records where event_id = $1 and item_id = $2",
+        [r.event_id, r.item_id],
+      );
+      const left = r.quantity_left === undefined ? (existing.rows[0]?.quantity_left ?? null) : r.quantity_left;
+      if (left != null && left > r.quantity_sent) {
+        throw new HttpError(400, `Quantity left (${left}) can't be more than quantity sent (${r.quantity_sent}).`);
+      }
+      await db.query(
+        `insert into inventory_records (event_id, item_id, quantity_sent, quantity_left) values ($1, $2, $3, $4)
+         on conflict (event_id, item_id) do update set quantity_sent = excluded.quantity_sent, quantity_left = excluded.quantity_left`,
+        [r.event_id, r.item_id, r.quantity_sent, left],
+      );
     }
-    await query(
-      `insert into inventory_records (event_id, item_id, quantity_sent, quantity_left) values ($1, $2, $3, $4)
-       on conflict (event_id, item_id) do update set quantity_sent = excluded.quantity_sent,
-         quantity_left = coalesce(excluded.quantity_left, inventory_records.quantity_left)`,
-      [r.event_id, r.item_id, r.quantity_sent, r.quantity_left ?? null],
-    );
-  }
+  });
   res.json({ ok: true });
 });
 
@@ -361,8 +381,12 @@ const CSV_COLUMNS = [
   "notes",
 ] as const;
 
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 const csvCell = (v: unknown) => {
-  const s = v == null ? "" : String(v);
+  const raw = v == null ? "" : String(v);
+  // A leading quote stops spreadsheets from evaluating text such as "=HYPERLINK(...)" as a formula.
+  const s = typeof v === "string" && FORMULA_START.test(raw) ? `'${raw}` : raw;
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

@@ -22,7 +22,7 @@
   --bg: #ffffff;
   --surface: #f4f4f4;
   --border: #e2e2e2;
-  --border-strong: #b8b8b8;
+  --border-strong: #8a8a8a;
   --fill: #1a1a1a;
 
   --text: #1a1a1a;
@@ -39,7 +39,7 @@
     --bg: #141414;
     --surface: #1e1e1e;
     --border: #2f2f2f;
-    --border-strong: #4a4a4a;
+    --border-strong: #6e6e6e;
     --fill: #ececec;
     --text: #ececec;
     --text-muted: #9a9a9a;
@@ -121,6 +121,9 @@ a {
 
 .sr-only {
   position: absolute;
+  top: 0;
+  left: 0;
+  margin: -1px;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -341,6 +344,7 @@ textarea.control {
   cursor: pointer;
 }
 
+.table input[type="checkbox"],
 .checkbox input {
   width: 16px;
   height: 16px;
@@ -351,6 +355,7 @@ textarea.control {
 /* Data display */
 
 .table-wrap {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -400,11 +405,16 @@ textarea.control {
   font-weight: var(--weight-bold);
 }
 
+/* The 1px gap over a border-colored background draws the grid lines at any wrap. */
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  margin: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--border);
+  overflow: hidden;
 }
 
 .stat {
@@ -412,11 +422,7 @@ textarea.control {
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-3) var(--space-4);
-  border-right: 1px solid var(--border);
-}
-
-.stat:last-child {
-  border-right: 0;
+  background: var(--bg);
 }
 
 .stat dd {
@@ -521,6 +527,7 @@ textarea.control {
 }
 
 .bar {
+  min-width: 64px;
   height: 8px;
   border-radius: var(--radius);
   background: var(--border);
@@ -678,6 +685,16 @@ textarea.control {
 @media (max-width: 760px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .control,
+  .grid-input {
+    font-size: var(--size-lg);
+  }
+
+  .nav-link {
+    padding: var(--space-2);
   }
 
   .mobile-bar {
@@ -697,20 +714,23 @@ textarea.control {
     inset: 0 auto 0 0;
     z-index: 3;
     width: 240px;
-    transform: translateX(-100%);
+    visibility: hidden;
   }
 
   .sidebar[data-open="true"] {
-    transform: none;
+    visibility: visible;
+  }
+
+  .nav-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    border: 0;
+    background: rgb(0 0 0 / 0.3);
   }
 
   .main {
     padding: var(--space-4);
-  }
-
-  .stat {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
   }
 
   .grid-2 {
@@ -719,6 +739,18 @@ textarea.control {
 }
 
 @media print {
+  :root {
+    --bg: #ffffff;
+    --surface: #f4f4f4;
+    --border: #e2e2e2;
+    --border-strong: #8a8a8a;
+    --fill: #1a1a1a;
+    --text: #1a1a1a;
+    --text-muted: #6b6b6b;
+    --text-inverse: #ffffff;
+    color-scheme: light;
+  }
+
   .sidebar,
   .mobile-bar,
   .no-print,
@@ -811,6 +843,10 @@ textarea.control {
   align-items: flex-end;
 }
 
+.report-title {
+  font-size: var(--size-xl);
+}
+
 .report-logo {
   max-width: 160px;
   max-height: 48px;
@@ -842,12 +878,48 @@ textarea.control {
   width: 100%;
 }
 
+/* Emails are designed for white mail clients, so the preview always uses light tokens. */
 .email-preview {
+  --bg: #ffffff;
+  --text: #1a1a1a;
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: #ffffff;
-  color: #1a1a1a;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.contents {
+  display: contents;
+}
+
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 5;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--fill);
+  color: var(--text-inverse);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* Keeps the row label visible while a wide grid scrolls sideways. */
+.table-sticky th:first-child,
+.table-sticky td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+
+.table-sticky th:first-child {
+  background: var(--surface);
 }
 
 .nowrap {

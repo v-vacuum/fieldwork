@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { day, dayYear } from "../shared/format.ts";
 import { one, query } from "./db.ts";
 
 export const APP_URL = process.env.APP_URL ?? `http://localhost:${process.env.PORT ?? 3000}`;
 
-export const EMAIL_KINDS = ["booking_request", "reminder", "cancellation"] as const;
-export type EmailKind = (typeof EMAIL_KINDS)[number];
+type EmailKind = "booking_request" | "reminder" | "cancellation";
 
 type EventContext = {
   id: number;
@@ -13,6 +13,7 @@ type EventContext = {
   start_time: string;
   end_time: string;
   response_token: string | null;
+  ics_sequence: number;
   starts_utc: Date;
   ends_utc: Date;
   location_name: string;
@@ -29,7 +30,7 @@ type EventContext = {
 export async function eventContext(eventId: number) {
   return one<EventContext>(
     `select e.id, e.status, to_char(e.date, 'YYYY-MM-DD') as date, to_char(e.start_time, 'HH24:MI') as start_time,
-       to_char(e.end_time, 'HH24:MI') as end_time, e.response_token,
+       to_char(e.end_time, 'HH24:MI') as end_time, e.response_token, e.ics_sequence,
        (e.date + e.start_time) at time zone a.timezone as starts_utc,
        (e.date + e.end_time) at time zone a.timezone as ends_utc,
        l.name as location_name, l.address, l.city, l.contact_name, l.contact_email,
@@ -55,7 +56,10 @@ export function buildIcs(ctx: EventContext, method: "REQUEST" | "CANCEL" | "PUBL
     `METHOD:${method}`,
     "BEGIN:VEVENT",
     `UID:event-${ctx.id}@fieldwork`,
+    `SEQUENCE:${ctx.ics_sequence}`,
     `DTSTAMP:${icsDate(new Date())}`,
+    ...(ctx.reply_email ? [`ORGANIZER;CN=${icsText(ctx.agency_name)}:mailto:${ctx.reply_email}`] : []),
+    ...(ctx.contact_email ? [`ATTENDEE;CN=${icsText(ctx.contact_name || ctx.location_name)};RSVP=FALSE:mailto:${ctx.contact_email}`] : []),
     `DTSTART:${icsDate(ctx.starts_utc)}`,
     `DTEND:${icsDate(ctx.ends_utc)}`,
     `SUMMARY:${icsText(`${ctx.client_name} activation — ${ctx.location_name}`)}`,
@@ -77,7 +81,7 @@ function layout(ctx: EventContext, intro: string, actions = "") {
 <p>Hi ${escapeHtml(ctx.contact_name || ctx.location_name)},</p>
 <p>${intro}</p>
 <table style="border-collapse:collapse;margin:16px 0">
-${row("Agency", ctx.agency_name)}${row("Brand", ctx.client_name)}${row("Date", ctx.date)}${row("Time", `${ctx.start_time}–${ctx.end_time}`)}${row("Location", [ctx.location_name, ctx.address, ctx.city].filter(Boolean).join(", "))}
+${row("Agency", ctx.agency_name)}${row("Brand", ctx.client_name)}${row("Date", dayYear(ctx.date))}${row("Time", `${ctx.start_time}–${ctx.end_time}`)}${row("Location", [ctx.location_name, ctx.address, ctx.city].filter(Boolean).join(", "))}
 </table>
 ${actions}
 <p style="color:#666">${escapeHtml(ctx.agency_name)}${ctx.reply_email ? ` · ${escapeHtml(ctx.reply_email)}` : ""}</p>
@@ -90,7 +94,7 @@ const button = (href: string, label: string) =>
 async function deliver(eventId: number, kind: EmailKind, to: string, subject: string, html: string, ics: string) {
   let via = "outbox";
   if (process.env.RESEND_API_KEY && to) {
-    const res = await fetch("https://api.resend.com/emails", {
+    via = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -100,8 +104,10 @@ async function deliver(eventId: number, kind: EmailKind, to: string, subject: st
         html,
         attachments: [{ filename: "invite.ics", content: Buffer.from(ics).toString("base64") }],
       }),
-    });
-    via = res.ok ? "resend" : `resend failed (${res.status})`;
+    }).then(
+      (res) => (res.ok ? "resend" : `resend failed (${res.status})`),
+      () => "resend failed (network)",
+    );
   }
   await query(
     "insert into emails (event_id, kind, to_address, subject, html, ics, delivered_via) values ($1, $2, $3, $4, $5, $6, $7)",
@@ -114,7 +120,7 @@ export async function sendBookingRequest(eventId: number) {
   const token = randomBytes(24).toString("base64url");
   await query(
     `update events set status = 'requested', response_token = $2, requested_at = now(), responded_at = null,
-       confirmed_at = null, decline_reason = null, reminder_sent_at = null
+       confirmed_at = null, decline_reason = null, reminder_sent_at = null, ics_sequence = ics_sequence + 1
      where id = $1`,
     [eventId, token],
   );
@@ -130,7 +136,7 @@ export async function sendBookingRequest(eventId: number) {
     eventId,
     "booking_request",
     ctx.contact_email,
-    `Booking request: ${ctx.client_name} at ${ctx.location_name} on ${ctx.date}`,
+    `Booking request: ${ctx.client_name} at ${ctx.location_name} on ${day(ctx.date)}`,
     html,
     buildIcs(ctx, "REQUEST"),
   );
@@ -146,27 +152,29 @@ export async function sendReminder(eventId: number) {
     layout(ctx, "A reminder that our activation at your location is tomorrow."),
     buildIcs(ctx, "REQUEST"),
   );
-  await query("update events set reminder_sent_at = now() where id = $1", [eventId]);
 }
 
-export async function sendCancellation(eventId: number) {
-  const ctx = (await eventContext(eventId))!;
+/** Pass a context captured before an update to notify the previous location of a moved event. */
+export async function sendCancellation(eventId: number, before?: EventContext) {
+  await query("update events set ics_sequence = ics_sequence + 1 where id = $1", [eventId]);
+  const ctx = before ? { ...before, ics_sequence: before.ics_sequence + 1 } : (await eventContext(eventId))!;
   await deliver(
     eventId,
     "cancellation",
     ctx.contact_email,
-    `Cancelled: ${ctx.client_name} activation at ${ctx.location_name} on ${ctx.date}`,
+    `Cancelled: ${ctx.client_name} activation at ${ctx.location_name} on ${day(ctx.date)}`,
     layout(ctx, "This activation has been cancelled. Sorry for any inconvenience."),
     buildIcs(ctx, "CANCEL"),
   );
 }
 
-/** Sends tomorrow's reminders for confirmed events once. */
+/** Sends tomorrow's reminders for confirmed events once. Rows are claimed first so overlapping runs can't double-send. */
 export async function sendDueReminders() {
   const due = await query<{ id: number }>(
-    `select e.id from events e cross join agency a
+    `update events e set reminder_sent_at = now() from agency a
      where e.status = 'confirmed' and e.reminder_sent_at is null
-       and e.date = ((now() at time zone a.timezone)::date + 1)`,
+       and e.date = ((now() at time zone a.timezone)::date + 1)
+     returning e.id`,
   );
   for (const e of due) await sendReminder(e.id);
 }

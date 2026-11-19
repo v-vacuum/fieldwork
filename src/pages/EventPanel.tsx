@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import type { EventDetail, Location, Staff } from "../../shared/api.ts";
+import type { EventDetail, Location, StaffSummary } from "../../shared/api.ts";
 import {
+  BOOKABLE_STATUSES,
+  BOOKED_STATUSES,
   EXPENSE_CATEGORIES,
   EXPENSE_CATEGORY_LABEL,
+  type EventStatus,
   type ExpenseCategory,
   GOAL_LABEL,
   type PrimaryGoal,
+  RESULT_STATUSES,
   ratio,
 } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
@@ -18,19 +22,28 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { Section } from "../ui/layout.tsx";
 import { useToast } from "../ui/Toast.tsx";
 
-const BOOKABLE = new Set(["unscheduled", "requested", "declined"]);
-const HAS_RESULTS = new Set(["needs_results", "complete"]);
+const BOOKABLE = new Set<EventStatus>(BOOKABLE_STATUSES);
+const HAS_RESULTS = new Set<EventStatus>(RESULT_STATUSES);
 
 export function EventPanel() {
   const [params, setParams] = useSearchParams();
   const eventId = params.get("event");
   const q = useApi<EventDetail>(eventId ? `/events/${eventId}` : null);
+  // Forms below are seeded from the data once, so each opening waits for a fresh fetch.
+  const [openedAt, setOpenedAt] = useState(0);
+  const { refetch } = q;
+  useEffect(() => {
+    if (!eventId) return;
+    setOpenedAt(Date.now());
+    void refetch();
+  }, [eventId, refetch]);
+  const fresh = q.data && q.dataUpdatedAt >= openedAt;
   const close = () => {
     const next = new URLSearchParams(params);
     next.delete("event");
     setParams(next);
   };
-  const e = q.data;
+  const e = fresh ? q.data : undefined;
   return (
     <Dialog
       open={eventId != null}
@@ -45,23 +58,26 @@ export function EventPanel() {
         )
       }
     >
-      {q.isPending && <Loading />}
+      {!e && !q.error && <Loading />}
       {q.error && <LoadError error={q.error} />}
-      {e && <EventBody key={e.id} event={e} />}
+      {e && <EventBody key={`${e.id}-${openedAt}`} event={e} />}
     </Dialog>
   );
 }
 
 function EventBody({ event: e }: { event: EventDetail }) {
+  // Declined and unscheduled events usually need a new date or location first.
+  const detailsFirst = e.status === "declined" || e.status === "unscheduled";
   return (
     <>
       <BookingSection event={e} />
+      {detailsFirst && <DetailsSection event={e} />}
       <CostSection event={e} />
       {HAS_RESULTS.has(e.status) && <ResultsSection event={e} />}
       <StaffSection event={e} />
       <InventorySection event={e} />
       <ExpensesSection event={e} />
-      <DetailsSection event={e} />
+      {!detailsFirst && <DetailsSection event={e} />}
       <EmailSection event={e} />
     </>
   );
@@ -77,7 +93,7 @@ function BookingSection({ event: e }: { event: EventDetail }) {
   const noEmail = !e.location.contact_email;
 
   return (
-    <Section title="Booking">
+    <Section level={3} title="Booking">
       <div className="row">
         <EventStatusBadge status={e.status} />
         <span>
@@ -112,7 +128,7 @@ function BookingSection({ event: e }: { event: EventDetail }) {
         )}
       </dl>
       {e.status === "declined" && (
-        <p className="notice">Change the date, time or location below and a new request goes out automatically.</p>
+        <p className="notice">Change the date, time or location in Details below and a new request goes out automatically.</p>
       )}
       {noEmail && BOOKABLE.has(e.status) && (
         <p className="notice">This location has no contact email. Add one on the location page, or mark the event confirmed.</p>
@@ -132,7 +148,7 @@ function BookingSection({ event: e }: { event: EventDetail }) {
             Mark confirmed
           </Button>
         )}
-        {e.status !== "cancelled" && e.status !== "unscheduled" && (
+        {(e.status === "confirmed" || HAS_RESULTS.has(e.status)) && (
           <a className="button" href={`/api/events/${e.id}/calendar.ics`} download>
             Add to calendar
           </a>
@@ -160,7 +176,7 @@ function BookingSection({ event: e }: { event: EventDetail }) {
 function CostSection({ event: e }: { event: EventDetail }) {
   const m = e.metrics;
   return (
-    <Section title="Cost">
+    <Section level={3} title="Cost">
       <dl className="kv">
         <dt>Labour</dt>
         <dd>{money(m.labourCost)}</dd>
@@ -226,7 +242,7 @@ function ResultsSection({ event: e }: { event: EventDetail }) {
     </Field>
   );
   return (
-    <Section title="Results">
+    <Section level={3} title="Results">
       <form
         className="stack"
         onSubmit={(ev) => {
@@ -255,7 +271,9 @@ function ResultsSection({ event: e }: { event: EventDetail }) {
 }
 
 function StaffSection({ event: e }: { event: EventDetail }) {
-  const staff = useApi<Staff[]>("/staff");
+  const staff = useApi<StaffSummary[]>("/staff");
+  const busy = (s: StaffSummary) =>
+    s.upcoming.some((u) => u.event_id !== e.id && u.date === e.date && u.start_time < e.end_time && e.start_time < u.end_time);
   const [staffId, setStaffId] = useState("");
   const defaultHours = String(hoursBetween(e.start_time, e.end_time));
   const [hours, setHours] = useState(defaultHours);
@@ -268,7 +286,7 @@ function StaffSection({ event: e }: { event: EventDetail }) {
   const closing = HAS_RESULTS.has(e.status);
 
   return (
-    <Section title={`Staff (${e.assignments.length})`}>
+    <Section level={3} title={`Staff (${e.assignments.length})`}>
       {e.assignments.length === 0 && <p className="muted">No one is assigned yet.</p>}
       {e.assignments.length > 0 && (
         <div className="table-wrap">
@@ -347,7 +365,7 @@ function StaffSection({ event: e }: { event: EventDetail }) {
                   ?.filter((s) => !assigned.has(s.id))
                   .map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} · {money(s.hourly_rate)}/h
+                      {s.name} · {money(s.hourly_rate)}/h{busy(s) ? " · already booked then" : ""}
                     </option>
                   ))}
               </Select>
@@ -420,7 +438,7 @@ function InventorySection({ event: e }: { event: EventDetail }) {
   );
   if (e.items.length === 0) {
     return (
-      <Section title="Inventory">
+      <Section level={3} title="Inventory">
         <p className="muted">
           No items on this campaign. Add them in the <Link to={`/campaigns/${e.campaign_id}?tab=inventory`}>inventory tab</Link>.
         </p>
@@ -429,7 +447,7 @@ function InventorySection({ event: e }: { event: EventDetail }) {
   }
   const closing = HAS_RESULTS.has(e.status);
   return (
-    <Section title="Inventory">
+    <Section level={3} title="Inventory">
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -448,7 +466,7 @@ function InventorySection({ event: e }: { event: EventDetail }) {
           </thead>
           <tbody>
             {e.inventory.map((r) => {
-              const d = draft[r.item_id];
+              const d = draft[r.item_id] ?? { sent: String(r.quantity_sent), left: r.quantity_left?.toString() ?? "" };
               const used = d.left.trim() === "" ? null : Number(d.sent || 0) - Number(d.left);
               return (
                 <tr key={r.item_id}>
@@ -498,7 +516,7 @@ function ExpensesSection({ event: e }: { event: EventDetail }) {
   const add = useAction(() => api(`/events/${e.id}/expenses`, { body: { ...form, amount: Number(form.amount) } }));
   const remove = useAction((id: number) => api(`/expenses/${id}`, { method: "DELETE" }));
   return (
-    <Section title={`Expenses (${e.expenses.length})`}>
+    <Section level={3} title={`Expenses (${e.expenses.length})`}>
       {e.expenses.length > 0 && (
         <ul className="list">
           {e.expenses.map((x) => (
@@ -563,18 +581,17 @@ function DetailsSection({ event: e }: { event: EventDetail }) {
     cost_budget: String(e.cost_budget),
     notes: e.notes,
   });
-  const save = useAction(() =>
-    api<{ rebooked: boolean }>(`/events/${e.id}`, {
-      method: "PATCH",
-      body: { ...form, location_id: Number(form.location_id), cost_budget: Number(form.cost_budget || 0) },
-    }),
-  );
-  const booked = e.status === "requested" || e.status === "confirmed" || e.status === "declined";
+  const save = useAction(() => {
+    const next = { ...form, location_id: Number(form.location_id), cost_budget: Number(form.cost_budget || 0) };
+    const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== e[k as keyof typeof next]));
+    return api<{ rebooked: boolean }>(`/events/${e.id}`, { method: "PATCH", body: changed });
+  });
+  const booked = BOOKED_STATUSES.includes(e.status);
   const rescheduling =
     form.date !== e.date || form.start_time !== e.start_time || form.end_time !== e.end_time || form.location_id !== String(e.location_id);
 
   return (
-    <Section title="Details">
+    <Section level={3} title="Details">
       <form
         className="stack"
         onSubmit={(ev) => {
@@ -628,7 +645,7 @@ function DetailsSection({ event: e }: { event: EventDetail }) {
 function EmailSection({ event: e }: { event: EventDetail }) {
   if (e.emails.length === 0) return null;
   return (
-    <Section title="Emails sent">
+    <Section level={3} title="Emails sent">
       <ul className="list">
         {e.emails.map((m) => (
           <li key={m.id} className="list-link">

@@ -27,7 +27,7 @@ export function Table<T>({
   if (rows.length === 0) return <Empty>{empty}</Empty>;
   const hasFooter = columns.some((c) => c.footer !== undefined);
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label={caption ?? "Table"}>
       <table className="table">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>

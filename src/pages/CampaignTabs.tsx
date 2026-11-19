@@ -30,11 +30,11 @@ export function BudgetTab({ campaign }: { campaign: CampaignDetail }) {
     <>
       <Stats>
         <Stat label="Cost budget" value={money(campaign.cost_budget)} />
-        <Stat label="Actual cost" value={money(m.cost)} hint="Scheduled labour counts until close-out" />
+        <Stat label="Committed cost" value={money(m.cost)} hint="Includes labour scheduled for upcoming events" />
         <Stat label="Remaining" value={money(campaign.cost_budget - m.cost)} />
         <Stat label="Labour cost %" value={pct(m.labourPct)} />
       </Stats>
-      <Section title="Budget vs actual by category" actions={<span className="small muted">Highest cost first</span>}>
+      <Section title="Cost by category" actions={<span className="small muted">Highest cost first</span>}>
         <Table columns={columns} rows={rows} rowKey={(r) => r.key} />
       </Section>
       <Section title={`Events over budget (${over.length})`}>
@@ -99,6 +99,9 @@ export function InventoryTab({ campaign }: { campaign: CampaignDetail }) {
   const addItem = useAction(() => api(`/campaigns/${campaign.id}/items`, { body: { name } }));
   const removeItem = useAction((itemId: number) => api(`/items/${itemId}`, { method: "DELETE" }));
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const invalidKeys = Object.entries(draft)
+    .filter(([, v]) => !/^\d+$/.test(v.trim() || "0"))
+    .map(([k]) => k);
   const save = useAction(() =>
     api("/inventory", {
       method: "PUT",
@@ -133,6 +136,7 @@ export function InventoryTab({ campaign }: { campaign: CampaignDetail }) {
               step={1}
               inputMode="numeric"
               aria-label={`${item.name} sent to ${e.location_name} on ${e.date}`}
+              aria-invalid={invalidKeys.includes(key) || undefined}
               value={draft[key] ?? String(rec?.quantity_sent ?? 0)}
               onChange={(ev) => setDraft({ ...draft, [key]: ev.target.value })}
             />
@@ -185,7 +189,7 @@ export function InventoryTab({ campaign }: { campaign: CampaignDetail }) {
           actions={
             <Button
               variant="primary"
-              disabled={Object.keys(draft).length === 0 || save.isPending}
+              disabled={Object.keys(draft).length === 0 || invalidKeys.length > 0 || save.isPending}
               onClick={() =>
                 save.mutate(undefined, {
                   onSuccess: () => {
@@ -200,6 +204,11 @@ export function InventoryTab({ campaign }: { campaign: CampaignDetail }) {
           }
         >
           <p className="small muted">Enter what goes out before each event. Quantity left is recorded at close-out.</p>
+          {invalidKeys.length > 0 && (
+            <p className="field-error" role="alert">
+              Quantities must be whole numbers of zero or more. Fix the highlighted cells to save.
+            </p>
+          )}
           <FormError error={save.error} />
           <Table columns={columns} rows={live} rowKey={(e) => e.id} empty="Add events first." />
         </Section>

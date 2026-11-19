@@ -64,7 +64,7 @@ export function CampaignTable({
       cell: (c) => `${c.metrics.completeEvents}/${c.metrics.plannedEvents} · ${pct(c.metrics.completion)}`,
     },
     { key: "budget", header: "Budget used", numeric: true, cell: (c) => pct(c.metrics.budgetUtilization) },
-    { key: "margin", header: "Profit margin", numeric: true, cell: (c) => pct(c.metrics.profitMargin) },
+    { key: "margin", header: "Margin to date", numeric: true, cell: (c) => pct(c.metrics.profitMargin) },
     {
       key: "headline",
       header: "Headline KPI",
@@ -129,8 +129,8 @@ export function EventTable({
     ...(showCampaign
       ? [{ key: "campaign", header: "Campaign", cell: (e: EventSummary) => <Link to={`/campaigns/${e.campaign_id}`}>{e.campaign_name}</Link> }]
       : []),
-    { key: "date", header: "Date", cell: (e) => day(e.date) },
-    { key: "time", header: "Time", cell: (e) => timeRange(e.start_time, e.end_time) },
+    { key: "date", header: "Date", cell: (e) => <span className="nowrap">{day(e.date)}</span> },
+    { key: "time", header: "Time", cell: (e) => <span className="nowrap">{timeRange(e.start_time, e.end_time)}</span> },
     { key: "status", header: "Status", cell: (e) => <EventStatusBadge status={e.status} /> },
     {
       key: "cost",

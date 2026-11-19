@@ -1,24 +1,12 @@
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import type { EventStatus } from "../../shared/domain.ts";
+import type { BookingResponse } from "../../shared/api.ts";
+import { BOOKED_STATUSES } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
 import { dayYear, timeRange } from "../format.ts";
 import { Button, Field, FormError, Textarea } from "../ui/controls.tsx";
 import { LoadError, Loading } from "../ui/data.tsx";
 
-type Booking = {
-  status: EventStatus;
-  date: string;
-  start_time: string;
-  end_time: string;
-  expired: boolean;
-  location_name: string;
-  address: string;
-  city: string;
-  client_name: string;
-  agency_name: string;
-  decline_reason: string | null;
-};
 
 /**
  * Public page a location contact reaches from the booking email. Answers need a click
@@ -27,10 +15,10 @@ type Booking = {
 export function RespondPage() {
   const { token } = useParams();
   const [params] = useSearchParams();
-  const q = useApi<Booking>(`/respond/${token}`);
+  const q = useApi<BookingResponse>(`/respond/${token}`);
   const [answer, setAnswer] = useState<"confirm" | "decline">(params.get("answer") === "decline" ? "decline" : "confirm");
   const [reason, setReason] = useState("");
-  const submit = useAction((a: "confirm" | "decline") => api<Booking>(`/respond/${token}`, { body: { answer: a, reason } }));
+  const submit = useAction((a: "confirm" | "decline") => api<BookingResponse>(`/respond/${token}`, { body: { answer: a, reason } }));
 
   if (q.isPending) return <main className="public"><Loading /></main>;
   if (q.error) return <main className="public"><LoadError error={q.error} /></main>;
@@ -54,23 +42,25 @@ export function RespondPage() {
 
       {b.expired ? (
         <p className="notice">This event date has passed, so the link no longer works.</p>
-      ) : b.status === "cancelled" || b.status === "complete" || b.status === "needs_results" ? (
+      ) : !BOOKED_STATUSES.includes(b.status) ? (
         <p className="notice">This booking can no longer be changed. Contact {b.agency_name} with questions.</p>
       ) : (
         <>
           {answered && (
             <p className="notice" role="status">
-              {b.status === "confirmed" ? "You confirmed this booking. Thank you." : "You declined this booking."} You can change your answer
-              below.
+              {b.status === "confirmed" ? "You confirmed this booking. Thank you." : "You declined this booking."} If plans change, you can
+              update your answer here.
             </p>
           )}
           {answer === "confirm" ? (
             <div className="row">
-              <Button variant="primary" disabled={submit.isPending} onClick={() => submit.mutate("confirm")}>
-                Confirm booking
-              </Button>
-              <Button variant="ghost" onClick={() => setAnswer("decline")}>
-                I can’t host this
+              {b.status !== "confirmed" && (
+                <Button variant="primary" disabled={submit.isPending} onClick={() => submit.mutate("confirm")}>
+                  Confirm booking
+                </Button>
+              )}
+              <Button variant={b.status === "confirmed" ? "secondary" : "ghost"} onClick={() => setAnswer("decline")}>
+                {b.status === "confirmed" ? "I can’t host this after all" : "I can’t host this"}
               </Button>
             </div>
           ) : (

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { CampaignSummary, Client, CloseOutRow, EventSummary, Location } from "../../shared/api.ts";
 import {
@@ -8,6 +8,7 @@ import {
   EXPENSE_CATEGORY_LABEL,
   type EventStatus,
   type ExpenseCategory,
+  GOAL_LABEL,
   type PrimaryGoal,
 } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
@@ -31,12 +32,16 @@ export function EventsPage() {
     if (v) query.set(f, v);
   }
 
-  const setFilter = (key: (typeof FILTERS)[number], value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
-  };
+  const setFilter = (key: (typeof FILTERS)[number], value: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
 
   return (
     <>
@@ -99,7 +104,7 @@ export function EventsPage() {
         )}
       </div>
       {status === "needs_results" ? (
-        <CloseOutGrid campaign={params.get("campaign")} />
+        <CloseOutGrid key={query.toString()} query={query.toString()} />
       ) : (
         <EventList query={query.toString()} />
       )}
@@ -131,7 +136,7 @@ type RowDraft = {
 };
 
 const toDraft = (r: CloseOutRow): RowDraft => ({
-  hours: Object.fromEntries(r.assignments.map((a) => [a.id, String(a.actual_hours ?? a.scheduled_hours)])),
+  hours: Object.fromEntries(r.assignments.map((a) => [a.id, a.actual_hours?.toString() ?? ""])),
   expenses: Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c, r.expenses[c] ? String(r.expenses[c]) : ""])) as Record<ExpenseCategory, string>,
   left: Object.fromEntries(r.items.map((i) => [i.item_id, i.quantity_left?.toString() ?? ""])),
   interactions: r.results?.interactions?.toString() ?? "",
@@ -142,12 +147,7 @@ const toDraft = (r: CloseOutRow): RowDraft => ({
 });
 
 const RESULT_FIELDS = ["interactions", "samples", "leads", "sales"] as const;
-const RESULT_LABEL: Record<(typeof RESULT_FIELDS)[number], string> = {
-  interactions: "Interactions",
-  samples: "Samples",
-  leads: "Leads",
-  sales: "Sales $",
-};
+const RESULT_LABEL: Record<(typeof RESULT_FIELDS)[number], string> = { ...GOAL_LABEL, sales: "Sales $" };
 
 const isNonNegative = (s: string) => s.trim() === "" || (Number.isFinite(Number(s)) && Number(s) >= 0);
 const isCount = (s: string) => s.trim() === "" || (Number.isInteger(Number(s)) && Number(s) >= 0);
@@ -156,21 +156,17 @@ const isCount = (s: string) => s.trim() === "" || (Number.isInteger(Number(s)) &
  * Spreadsheet-style close-out. Rows stay in place after saving (marked saved) so the
  * coordinator keeps their position while working down the list.
  */
-function CloseOutGrid({ campaign }: { campaign: string | null }) {
-  const q = useApi<CloseOutRow[]>(`/close-out${campaign ? `?campaign=${campaign}` : ""}`);
-  const [rows, setRows] = useState<CloseOutRow[]>([]);
-  const [saved, setSaved] = useState<Set<number>>(new Set());
-
-  useEffect(() => {
-    if (!q.data) return;
-    setRows((prev) => {
-      const known = new Set(prev.map((r) => r.id));
-      return [...prev.filter((r) => saved.has(r.id) || q.data.some((x) => x.id === r.id)), ...q.data.filter((r) => !known.has(r.id))];
-    });
-  }, [q.data, saved]);
+function CloseOutGrid({ query }: { query: string }) {
+  const params = new URLSearchParams(query);
+  params.delete("status");
+  const q = useApi<CloseOutRow[]>(`/close-out${params.size > 0 ? `?${params}` : ""}`);
+  const [saved, setSaved] = useState<Map<number, CloseOutRow>>(new Map());
 
   if (q.isPending) return <Loading />;
   if (q.error) return <LoadError error={q.error} />;
+  const rows = [...q.data, ...[...saved.values()].filter((r) => !q.data.some((x) => x.id === r.id))].sort(
+    (a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time) || a.id - b.id,
+  );
   if (rows.length === 0) return <Empty>No events are waiting for results.</Empty>;
 
   const groups = new Map<number, CloseOutRow[]>();
@@ -179,19 +175,19 @@ function CloseOutGrid({ campaign }: { campaign: string | null }) {
   return (
     <div className="stack">
       <p className="small muted">
-        {rows.length - saved.size} to close out. Fields marked * match the campaign’s primary goal and are required. Use ↑ ↓ to move between
-        rows, Tab across, and Enter to save a row.
+        {q.data.length} to close out. Fields marked * match the campaign’s primary goal and are required. Blank hours mean the shift ran as
+        scheduled. Use ↑ ↓ to move between rows, Tab across, and Enter to save a row.
       </p>
       {[...groups.values()].map((list) => (
         <Section key={list[0].campaign_id} title={`${list[0].client_name} — ${list[0].campaign_name}`}>
-          <CampaignGrid rows={list} saved={saved} onSaved={(id) => setSaved((s) => new Set(s).add(id))} />
+          <CampaignGrid rows={list} saved={saved} onSaved={(row) => setSaved((s) => new Map(s).set(row.id, row))} />
         </Section>
       ))}
     </div>
   );
 }
 
-function CampaignGrid({ rows, saved, onSaved }: { rows: CloseOutRow[]; saved: Set<number>; onSaved: (id: number) => void }) {
+function CampaignGrid({ rows, saved, onSaved }: { rows: CloseOutRow[]; saved: Map<number, CloseOutRow>; onSaved: (row: CloseOutRow) => void }) {
   const items = rows[0].items;
   const goal: PrimaryGoal = rows[0].primary_goal;
   const gridId = `grid-${rows[0].campaign_id}`;
@@ -199,21 +195,19 @@ function CampaignGrid({ rows, saved, onSaved }: { rows: CloseOutRow[]; saved: Se
   const onKeyDown = (e: KeyboardEvent<HTMLTableSectionElement>) => {
     const target = e.target as HTMLElement;
     if (!(target instanceof HTMLInputElement) || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    e.preventDefault();
     const row = Number(target.dataset.row);
     const col = target.dataset.col;
     const next = document.querySelector<HTMLInputElement>(
-      `#${gridId} input[data-row="${row + (e.key === "ArrowDown" ? 1 : -1)}"][data-col="${col}"]`,
+      `#${gridId} input[data-row="${row + (e.key === "ArrowDown" ? 1 : -1)}"][data-col="${col}"]:not(:disabled)`,
     );
-    if (next) {
-      e.preventDefault();
-      next.focus();
-      next.select();
-    }
+    next?.focus();
+    next?.select();
   };
 
   return (
     <div className="table-wrap">
-      <table className="table" id={gridId}>
+      <table className="table table-sticky" id={gridId}>
         <thead>
           <tr>
             <th scope="col">Event</th>
@@ -242,7 +236,7 @@ function CampaignGrid({ rows, saved, onSaved }: { rows: CloseOutRow[]; saved: Se
         </thead>
         <tbody onKeyDown={onKeyDown}>
           {rows.map((r, i) => (
-            <GridRow key={r.id} row={r} index={i} goal={goal} saved={saved.has(r.id)} onSaved={() => onSaved(r.id)} gridId={gridId} />
+            <GridRow key={r.id} row={r} index={i} goal={goal} saved={saved.has(r.id)} onSaved={() => onSaved(r)} gridId={gridId} />
           ))}
         </tbody>
       </table>
@@ -271,7 +265,7 @@ function GridRow({
   const save = useAction(() =>
     api(`/events/${row.id}/close-out`, {
       body: {
-        actual_hours: row.assignments.map((a) => ({ assignment_id: a.id, hours: Number(d.hours[a.id] || 0) })),
+        actual_hours: row.assignments.map((a) => ({ assignment_id: a.id, hours: d.hours[a.id]?.trim() ? Number(d.hours[a.id]) : null })),
         expenses: Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c, Number(d.expenses[c] || 0)])),
         quantity_left: row.items.filter((i) => d.left[i.item_id]?.trim()).map((i) => ({ item_id: i.item_id, quantity: Number(d.left[i.item_id]) })),
         results: Object.fromEntries(RESULT_FIELDS.map((f) => [f, d[f].trim() === "" ? null : Number(d[f])])),
@@ -305,21 +299,32 @@ function GridRow({
     save.mutate(undefined, {
       onSuccess: () => {
         onSaved();
-        document.querySelector<HTMLInputElement>(`#${gridId} input[data-row="${index + 1}"]`)?.focus();
+        // Wait a frame so the row has re-rendered as saved before moving focus.
+        requestAnimationFrame(() => {
+          const next = document.querySelector<HTMLInputElement>(`#${gridId} input[data-row="${index + 1}"]:not(:disabled)`);
+          if (next) next.focus();
+          else document.getElementById(`saved-${row.id}`)?.focus();
+        });
       },
     });
   };
 
-  const cell = (col: string, value: string, onChange: (v: string) => void, label: string, opts: { invalid?: boolean; wide?: boolean } = {}) => (
+  // Text inputs with a numeric keyboard: native number inputs change values on arrow keys and scroll.
+  const cell = (
+    col: string,
+    value: string,
+    onChange: (v: string) => void,
+    label: string,
+    opts: { invalid?: boolean; wide?: boolean; placeholder?: string } = {},
+  ) => (
     <input
       className="grid-input"
       data-row={index}
       data-col={col}
       data-wide={opts.wide ? "true" : undefined}
-      type={opts.wide ? "text" : "number"}
-      min={opts.wide ? undefined : 0}
-      step="any"
+      type="text"
       inputMode={opts.wide ? undefined : "decimal"}
+      placeholder={opts.placeholder}
       aria-label={`${label}, ${row.location_name} ${row.date}`}
       aria-invalid={opts.invalid || undefined}
       value={value}
@@ -353,8 +358,9 @@ function GridRow({
               {row.assignments.map((a, ai) => (
                 <label key={a.id} className="row row-end small">
                   <span className="muted">{a.staff_name.split(" ")[0]}</span>
-                  {cell(`h${ai}`, d.hours[a.id], (v) => setD({ ...d, hours: { ...d.hours, [a.id]: v } }), `Actual hours for ${a.staff_name}`, {
-                    invalid: !isNonNegative(d.hours[a.id]),
+                  {cell(`h${ai}`, d.hours[a.id] ?? "", (v) => setD({ ...d, hours: { ...d.hours, [a.id]: v } }), `Actual hours for ${a.staff_name}`, {
+                    invalid: !isNonNegative(d.hours[a.id] ?? ""),
+                    placeholder: String(a.scheduled_hours),
                   })}
                 </label>
               ))}
@@ -386,7 +392,9 @@ function GridRow({
         <td>{cell("notes", d.notes, (v) => setD({ ...d, notes: v }), "Notes", { wide: true })}</td>
         <td>
           {saved ? (
-            <span className="small muted">Saved</span>
+            <span id={`saved-${row.id}`} tabIndex={-1} className="small muted">
+              Saved
+            </span>
           ) : (
             <Button variant="primary" disabled={save.isPending} onClick={submit}>
               Save

@@ -129,7 +129,8 @@ export type CloseOutRow = EventSummary & {
 
 export type CampaignSummary = Campaign & { client_name: string; metrics: CampaignMetrics };
 
-export type InventoryUsage = { item_id: number; item_name: string; sent: number; left: number; used: number };
+/** left and used are null until a close-out records what came back. */
+export type InventoryUsage = { item_id: number; item_name: string; sent: number; left: number | null; used: number | null };
 
 export type LocationPerformance = {
   location_id: number;
@@ -178,6 +179,21 @@ export type LocationSummary = Location & {
   today: string;
   events: EventSummary[];
   totals: LocationPerformance;
+};
+
+/** What a location contact sees on the public booking response page. */
+export type BookingResponse = {
+  status: EventStatus;
+  date: string;
+  start_time: string;
+  end_time: string;
+  expired: boolean;
+  location_name: string;
+  address: string;
+  city: string;
+  client_name: string;
+  agency_name: string;
+  decline_reason: string | null;
 };
 
 export type CsvEventRow = {

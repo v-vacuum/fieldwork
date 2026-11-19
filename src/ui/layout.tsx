@@ -24,11 +24,22 @@ export function PageHeader({
   );
 }
 
-export function Section({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Section({
+  title,
+  actions,
+  level = 2,
+  children,
+}: {
+  title: ReactNode;
+  actions?: ReactNode;
+  level?: 2 | 3;
+  children: ReactNode;
+}) {
+  const Heading = level === 2 ? "h2" : "h3";
   return (
     <section className="section">
       <div className="spread">
-        <h2>{title}</h2>
+        <Heading>{title}</Heading>
         {actions && <div className="row no-print">{actions}</div>}
       </div>
       {children}

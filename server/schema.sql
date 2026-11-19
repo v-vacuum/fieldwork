@@ -69,6 +69,7 @@ create table if not exists events (
   reminder_sent_at timestamptz,
   completed_at timestamptz
 );
+alter table events add column if not exists ics_sequence int not null default 0;
 create index if not exists events_campaign on events (campaign_id);
 create index if not exists events_date on events (date);
 

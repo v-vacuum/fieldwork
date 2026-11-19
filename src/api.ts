@@ -9,10 +9,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent on every request; the server rejects writes without it so other sites can't trigger them. */
+export const API_HEADERS = { "X-Requested-With": "fieldwork" };
+
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: init?.method ?? (init?.body === undefined ? "GET" : "POST"),
-    headers: init?.body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: { ...API_HEADERS, ...(init?.body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   });
   if (!res.ok) {
@@ -46,6 +49,9 @@ export function useApi<T>(path: string | null) {
 export function useAction<TInput, TOutput = unknown>(fn: (input: TInput) => Promise<TOutput>) {
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => queryClient.invalidateQueries(),
+    // Not awaited: callers' own onSuccess should run before refetched data can unmount them.
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+    },
   });
 }

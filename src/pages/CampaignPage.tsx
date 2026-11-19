@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import type { CampaignDetail } from "../../shared/api.ts";
-import { EVENT_STATUSES, EVENT_STATUS_LABEL, type EventStatus, HEADLINE_KPI_LABEL } from "../../shared/domain.ts";
+import { BOOKABLE_STATUSES, EVENT_STATUSES, EVENT_STATUS_LABEL, type EventStatus, HEADLINE_KPI_LABEL, ratio } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
 import { EventTable } from "../components.tsx";
 import { pct, range, unitMoney } from "../format.ts";
@@ -50,6 +50,8 @@ export function CampaignPage() {
 
   return (
     <>
+      {/* Internal figures (margin, confirmation rate) never print: only the report below does. */}
+      <div className="contents no-print">
       <PageHeader
         eyebrow={c.client_name}
         title={c.name}
@@ -88,8 +90,13 @@ export function CampaignPage() {
         <Stat label="Confirmation rate" value={pct(m.confirmationRate)} hint={`${m.confirmedEver} of ${m.requestedEver} requested`} />
         <Stat label="Budget used" value={pct(m.budgetUtilization)} />
         <Stat label={HEADLINE_KPI_LABEL[c.primary_goal]} value={unitMoney(m.headline)} hint="Completed events only" />
-        <Stat label="Profit margin" value={pct(m.profitMargin)} />
+        <Stat
+          label="Margin to date"
+          value={pct(m.profitMargin)}
+          hint={`Planned ${pct(ratio(c.client_pays - c.cost_budget, c.client_pays))} at full budget`}
+        />
       </Stats>
+      </div>
 
       <Tabs tabs={TABS} labels={TAB_LABEL} current={tab} />
 
@@ -205,9 +212,7 @@ function BookingDialog({
   onSent: () => void;
 }) {
   const toast = useToast();
-  const bookable = campaign.events.filter(
-    (e) => selected.has(e.id) && (e.status === "unscheduled" || e.status === "requested" || e.status === "declined"),
-  );
+  const bookable = campaign.events.filter((e) => selected.has(e.id) && BOOKABLE_STATUSES.includes(e.status));
   const unscheduled = campaign.events.filter((e) => e.status === "unscheduled");
   const targets = selected.size > 0 ? bookable : unscheduled;
   const send = useAction(() =>
@@ -246,7 +251,7 @@ function BookingDialog({
     >
       <p>
         {selected.size > 0
-          ? `${bookable.length} of the ${selected.size} selected events can be requested. Confirmed and past events are skipped.`
+          ? `${bookable.length} of the ${selected.size} selected events can be requested. Confirmed, past and completed events are skipped.`
           : `Every unscheduled event in this campaign (${unscheduled.length}) gets a request.`}
       </p>
       <p className="muted">

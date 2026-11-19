@@ -18,7 +18,7 @@ export function ReportView({ campaign: c }: { campaign: CampaignDetail }) {
   const m = c.metrics;
   const ranked = c.performance.filter((p) => p.headline != null);
   const best = ranked.slice(0, BEST_WORST);
-  const worst = ranked.length > BEST_WORST ? ranked.slice(-BEST_WORST).reverse() : [];
+  const worst = ranked.slice(Math.max(BEST_WORST, ranked.length - BEST_WORST)).reverse();
   const notes = c.events.filter((e) => e.status === "complete" && e.notes.trim());
 
   const locationColumns: Column<LocationPerformance>[] = [
@@ -56,9 +56,9 @@ export function ReportView({ campaign: c }: { campaign: CampaignDetail }) {
         <header className="spread">
           <div className="page-header-text">
             <span className="small muted">Campaign report · {agency.data?.name}</span>
-            <h1>
+            <h2 className="report-title">
               {c.client_name} — {c.name}
-            </h1>
+            </h2>
             <span className="muted">{range(c.start_date, c.end_date)}</span>
           </div>
           {agency.data?.logo_data_url && <img src={agency.data.logo_data_url} alt={`${agency.data.name} logo`} className="report-logo" />}
@@ -82,7 +82,8 @@ export function ReportView({ campaign: c }: { campaign: CampaignDetail }) {
           </Stats>
         </Section>
 
-        <Section title="Spend vs budget">
+        <Section title="Committed spend vs budget">
+          <p className="small muted">Includes staffing booked for upcoming events.</p>
           <Table
             columns={[
               { key: "category", header: "Category", cell: (k) => COST_CATEGORY_LABEL[k], footer: "Total" },

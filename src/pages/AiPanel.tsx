@@ -1,6 +1,6 @@
 import { type FormEvent, Fragment, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useApi } from "../api.ts";
+import { API_HEADERS, useApi } from "../api.ts";
 import { Button, Field, Textarea } from "../ui/controls.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 
@@ -16,7 +16,7 @@ const SUGGESTIONS = [
 /** Renders the small Markdown subset the assistant is asked to use: links, bold and bullets. */
 function renderInline(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
-  const pattern = /\[([^\]]+)\]\((\/[^)\s]*)\)|\*\*([^*]+)\*\*/g;
+  const pattern = /\[([^\]]+)\]\((\/(?!\/)[^)\s]*)\)|\*\*([^*]+)\*\*/g;
   let last = 0;
   for (const m of text.matchAll(pattern)) {
     parts.push(text.slice(last, m.index));
@@ -77,7 +77,7 @@ export function AiPanel({ open, onClose }: { open: boolean; onClose: () => void 
     try {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...API_HEADERS, "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history }),
         signal: abort.current.signal,
       });
@@ -150,7 +150,7 @@ export function AiPanel({ open, onClose }: { open: boolean; onClose: () => void 
       }
     >
       {status.data?.enabled === false && (
-        <p className="notice">AI chat is off. Set ANTHROPIC_API_KEY on the server and restart to turn it on.</p>
+        <p className="notice">Questions aren’t set up for this workspace yet. An admin can turn them on by adding an Anthropic API key to the server.</p>
       )}
       {messages.length === 0 ? (
         <div className="stack-sm">

@@ -4,7 +4,7 @@ import express from "express";
 import { createServer as createViteServer } from "vite";
 import { z } from "zod";
 import { createSession, destroySession, requireAuth, sessionUser, verifyPassword } from "./auth.ts";
-import { migrate, one } from "./db.ts";
+import { migrate, one, query } from "./db.ts";
 import { sendDueReminders } from "./email.ts";
 import { errorHandler, HttpError, parse } from "./http.ts";
 import { refreshStatuses } from "./metrics.ts";
@@ -20,10 +20,16 @@ const isProd = process.env.NODE_ENV === "production";
 const root = path.resolve(import.meta.dirname, "..");
 
 await migrate();
-if (!(await one("select 1 from agency where id = 1"))) await seed();
+// An empty database gets the demo agency so a fresh deploy is usable. Set SEED_DEMO=false to start blank.
+if (process.env.SEED_DEMO !== "false" && !(await one("select 1 from agency where id = 1"))) await seed();
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
+
+app.use("/api", (req, _res, next) => {
+  const safe = req.method === "GET" || req.method === "HEAD";
+  next(safe || req.get("X-Requested-With") === "fieldwork" ? undefined : new HttpError(403, "Missing request header."));
+});
 
 app.post("/api/login", async (req, res) => {
   const body = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string() }), req.body);
@@ -33,6 +39,7 @@ app.post("/api/login", async (req, res) => {
   if (!user || !verifyPassword(body.password, user.password_hash)) {
     throw new HttpError(401, "Email or password is incorrect.");
   }
+  await query("delete from sessions where expires_at < now()");
   await createSession(res, user.id);
   res.json({ ok: true });
 });

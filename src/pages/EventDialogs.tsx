@@ -165,16 +165,14 @@ const PREVIEW_ROWS = 5;
 export function ImportDialog({ open, onClose, campaign }: { open: boolean; onClose: () => void; campaign: CampaignDetail }) {
   const toast = useToast();
   const [rows, setRows] = useState<CsvEventRow[]>([]);
-  const [fileName, setFileName] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);
   const [split, setSplit] = useState(true);
   const upload = useAction(() =>
-    api<{ imported: number; reusedLocations: number }>(`/campaigns/${campaign.id}/import`, { body: { rows, split_budget: split } }),
+    api<{ imported: number; existingLocations: number; newLocations: number; updatedContacts: number }>(`/campaigns/${campaign.id}/import`, { body: { rows, split_budget: split } }),
   );
 
   const reset = () => {
     setRows([]);
-    setFileName("");
     setParseError(null);
     upload.reset();
   };
@@ -182,7 +180,6 @@ export function ImportDialog({ open, onClose, campaign }: { open: boolean; onClo
   const onFile = (file: File | undefined) => {
     reset();
     if (!file) return;
-    setFileName(file.name);
     Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: "greedy",
@@ -206,6 +203,14 @@ export function ImportDialog({ open, onClose, campaign }: { open: boolean; onClo
             cost_budget: Number((r.cost_budget ?? "0").replace(/[$,\s]/g, "") || 0),
           })),
         );
+        const bad = res.data.findIndex((r) => {
+          const budget = Number((r.cost_budget ?? "0").replace(/[$,\s]/g, "") || 0);
+          return !Number.isFinite(budget) || budget < 0 || !/^\d{4}-\d{2}-\d{2}$/.test((r.date ?? "").trim());
+        });
+        if (bad >= 0) {
+          setRows([]);
+          setParseError(`Row ${bad + 2}: dates must be YYYY-MM-DD and cost budget a number of zero or more.`);
+        }
       },
       error: (err) => setParseError(err.message),
     });
@@ -239,7 +244,10 @@ export function ImportDialog({ open, onClose, campaign }: { open: boolean; onClo
             onClick={() =>
               upload.mutate(undefined, {
                 onSuccess: (r) => {
-                  toast(`Imported ${r.imported} events. ${r.reusedLocations} matched existing locations.`);
+                  toast(
+                    `Imported ${r.imported} events: ${r.existingLocations} existing and ${r.newLocations} new locations` +
+                      (r.updatedContacts > 0 ? `, ${r.updatedContacts} contacts updated from the file.` : "."),
+                  );
                   reset();
                   onClose();
                 },
@@ -253,13 +261,13 @@ export function ImportDialog({ open, onClose, campaign }: { open: boolean; onClo
     >
       <p className="muted">
         Columns: date, start time, end time, location name, address, city, contact name, contact email, cost budget. Rows that match an
-        existing location by name, address and city reuse it.{" "}
+        existing location by name, address and city reuse it, and the file’s contact details replace the stored ones.{" "}
         <a href="/events-template.csv" download>
           Download a template
         </a>
         .
       </p>
-      <Field label="CSV file" hint={fileName || undefined}>
+      <Field label="CSV file">
         {(p) => <Input {...p} type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} />}
       </Field>
       {parseError && <p className="field-error" role="alert">{parseError}</p>}

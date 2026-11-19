@@ -1,53 +1,75 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { CloseOutRow, EmailRecord, EventDetail } from "../../shared/api.ts";
-import { EVENT_STATUSES, EXPENSE_CATEGORIES, type EventStatus, type ExpenseCategory } from "../../shared/domain.ts";
-import { one, query, tx } from "../db.ts";
+import type { BookingResponse, CloseOutRow, EmailRecord, EventDetail, EventRow } from "../../shared/api.ts";
+import {
+  BOOKABLE_STATUSES,
+  BOOKED_STATUSES,
+  EVENT_STATUSES,
+  EXPENSE_CATEGORIES,
+  type EventStatus,
+  type ExpenseCategory,
+  GOAL_LABEL,
+  type PrimaryGoal,
+  RESULT_STATUSES,
+} from "../../shared/domain.ts";
+import { execute, one, query, tx } from "../db.ts";
 import { buildIcs, eventContext, sendBookingRequest, sendCancellation } from "../email.ts";
-import { HttpError, clockTime, count, id, isoDate, money, notFound, parse } from "../http.ts";
-import { loadSnapshot, staffConflicts } from "../metrics.ts";
+import { HttpError, clockTime, count, id, isoDate, amount, notFound, parse } from "../http.ts";
+import { agencyToday, loadSnapshot, staffConflicts } from "../metrics.ts";
+
+type Snapshot = Awaited<ReturnType<typeof loadSnapshot>>;
 
 export const events = Router();
 
-const ACTIVE_BOOKING: EventStatus[] = ["requested", "confirmed", "declined"];
+const eventFilter = z.object({
+  status: z.enum(EVENT_STATUSES).optional(),
+  campaign: id.optional(),
+  client: id.optional(),
+  location: id.optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+});
+
+function filterEvents(snap: Snapshot, q: z.infer<typeof eventFilter>) {
+  return snap.events.filter(
+    (e) =>
+      (!q.status || e.status === q.status) &&
+      (!q.campaign || e.campaign_id === q.campaign) &&
+      (!q.client || snap.campaignById.get(e.campaign_id)!.client_id === q.client) &&
+      (!q.location || e.location_id === q.location) &&
+      (!q.from || e.date >= q.from) &&
+      (!q.to || e.date <= q.to),
+  );
+}
+
+function eventInventory(snap: Snapshot, e: EventRow) {
+  const records = snap.recordsByEvent.get(e.id) ?? [];
+  return (snap.itemsByCampaign.get(e.campaign_id) ?? []).map((item) => {
+    const r = records.find((x) => x.item_id === item.id);
+    return {
+      event_id: e.id,
+      item_id: item.id,
+      item_name: item.name,
+      quantity_sent: r?.quantity_sent ?? 0,
+      quantity_left: r?.quantity_left ?? null,
+    };
+  });
+}
 
 events.get("/events", async (req, res) => {
-  const q = parse(
-    z.object({
-      status: z.enum(EVENT_STATUSES).optional(),
-      campaign: id.optional(),
-      client: id.optional(),
-      location: id.optional(),
-      from: isoDate.optional(),
-      to: isoDate.optional(),
-    }),
-    req.query,
-  );
+  const q = parse(eventFilter, req.query);
   const snap = await loadSnapshot();
-  const rows = snap.events
-    .map(snap.summarizeEvent)
-    .filter(
-      (e) =>
-        (!q.status || e.status === q.status) &&
-        (!q.campaign || e.campaign_id === q.campaign) &&
-        (!q.client || e.client_id === q.client) &&
-        (!q.location || e.location_id === q.location) &&
-        (!q.from || e.date >= q.from) &&
-        (!q.to || e.date <= q.to),
-    );
-  res.json(rows);
+  res.json(filterEvents(snap, q).map(snap.summarizeEvent));
 });
 
 /** Rows for the close-out grid: everything editable at close-out for each event needing results. */
 events.get("/close-out", async (req, res) => {
-  const q = parse(z.object({ campaign: id.optional() }), req.query);
+  const q = parse(eventFilter.omit({ status: true }), req.query);
   const snap = await loadSnapshot();
-  const rows: CloseOutRow[] = snap.events
-    .filter((e) => e.status === "needs_results" && (!q.campaign || e.campaign_id === q.campaign))
+  const rows: CloseOutRow[] = filterEvents(snap, { ...q, status: "needs_results" })
     .map((e) => {
       const expenses = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c, 0])) as Record<ExpenseCategory, number>;
       for (const x of snap.expensesByEvent.get(e.id) ?? []) expenses[x.category] += x.amount;
-      const records = snap.recordsByEvent.get(e.id) ?? [];
       return {
         ...snap.summarizeEvent(e),
         assignments: (snap.assignmentsByEvent.get(e.id) ?? []).map((a) => ({
@@ -56,10 +78,7 @@ events.get("/close-out", async (req, res) => {
           scheduled_hours: a.scheduled_hours,
           actual_hours: a.actual_hours,
         })),
-        items: (snap.itemsByCampaign.get(e.campaign_id) ?? []).map((item) => {
-          const r = records.find((x) => x.item_id === item.id);
-          return { item_id: item.id, item_name: item.name, quantity_sent: r?.quantity_sent ?? 0, quantity_left: r?.quantity_left ?? null };
-        }),
+        items: eventInventory(snap, e),
         expenses,
       };
     });
@@ -73,7 +92,6 @@ events.get("/events/:id", async (req, res) => {
   if (!e) throw notFound("Event");
   const campaign = snap.campaignById.get(e.campaign_id)!;
   const items = snap.itemsByCampaign.get(e.campaign_id) ?? [];
-  const records = snap.recordsByEvent.get(eid) ?? [];
   const detail: EventDetail = {
     ...snap.summarizeEvent(e),
     location: snap.locationById.get(e.location_id)!,
@@ -84,16 +102,7 @@ events.get("/events/:id", async (req, res) => {
       return { ...a, staff_name: s.name, hourly_rate: s.hourly_rate, conflicts: staffConflicts(snap, a) };
     }),
     items,
-    inventory: items.map((item) => {
-      const r = records.find((x) => x.item_id === item.id);
-      return {
-        event_id: eid,
-        item_id: item.id,
-        item_name: item.name,
-        quantity_sent: r?.quantity_sent ?? 0,
-        quantity_left: r?.quantity_left ?? null,
-      };
-    }),
+    inventory: eventInventory(snap, e),
     expenses: snap.expensesByEvent.get(eid) ?? [],
     emails: await query<EmailRecord>(
       "select id, event_id, kind, to_address, subject, html, delivered_via, sent_at from emails where event_id = $1 order by sent_at desc",
@@ -112,7 +121,7 @@ events.patch("/events/:id", async (req, res) => {
         date: isoDate,
         start_time: clockTime,
         end_time: clockTime,
-        cost_budget: money,
+        cost_budget: amount,
         notes: z.string(),
       })
       .partial()
@@ -127,6 +136,18 @@ events.patch("/events/:id", async (req, res) => {
   const start = body.start_time ?? before.start_time;
   const end = body.end_time ?? before.end_time;
   if (end <= start) throw new HttpError(400, "End time must be after start time.");
+  const moved = body.location_id != null && body.location_id !== before.location_id;
+  const rescheduled =
+    moved ||
+    (body.date != null && body.date !== before.date) ||
+    (body.start_time != null && body.start_time !== before.start_time) ||
+    (body.end_time != null && body.end_time !== before.end_time);
+  const rebook = rescheduled && BOOKED_STATUSES.includes(before.status);
+  const today = await agencyToday();
+  if (rebook && (body.date ?? before.date) < today) {
+    throw new HttpError(400, "Booked events can only move to a date that hasn't passed.");
+  }
+  const oldContext = moved && (before.status === "requested" || before.status === "confirmed") ? await eventContext(eid) : undefined;
   const keys = Object.keys(body) as (keyof typeof body)[];
   if (keys.length > 0) {
     await query(`update events set ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")} where id = $1`, [
@@ -134,38 +155,33 @@ events.patch("/events/:id", async (req, res) => {
       ...keys.map((k) => body[k]),
     ]);
   }
-  const rescheduled =
-    (body.date != null && body.date !== before.date) ||
-    (body.start_time != null && body.start_time !== before.start_time) ||
-    (body.end_time != null && body.end_time !== before.end_time) ||
-    (body.location_id != null && body.location_id !== before.location_id);
-  let rebooked = false;
-  if (rescheduled && ACTIVE_BOOKING.includes(before.status)) {
-    await sendBookingRequest(eid);
-    rebooked = true;
+  if (before.status === "needs_results" && rescheduled && (body.date ?? before.date) >= today) {
+    await query("update events set status = 'confirmed' where id = $1", [eid]);
   }
-  res.json({ ok: true, rebooked });
+  if (oldContext) await sendCancellation(eid, oldContext);
+  if (rebook) await sendBookingRequest(eid);
+  res.json({ ok: true, rebooked: rebook });
 });
 
 events.post("/events/:id/request", async (req, res) => {
   const eid = parse(id, req.params.id);
-  const e = await one<{ status: EventStatus }>("select status from events where id = $1", [eid]);
+  const e = await one<{ status: EventStatus; date: string }>("select status, date from events where id = $1", [eid]);
   if (!e) throw notFound("Event");
-  if (!["unscheduled", ...ACTIVE_BOOKING].includes(e.status)) {
-    throw new HttpError(400, "Only upcoming events can be sent a booking request.");
-  }
+  if (!BOOKABLE_STATUSES.includes(e.status)) throw new HttpError(409, "This event can't be sent a booking request.");
+  if (e.date < (await agencyToday())) throw new HttpError(400, "This event's date has passed. Change the date first.");
   await sendBookingRequest(eid);
   res.json({ ok: true });
 });
 
 events.post("/events/:id/confirm", async (req, res) => {
   const eid = parse(id, req.params.id);
-  await query(
+  const changed = await execute(
     `update events set status = 'confirmed', confirmed_at = now(), responded_at = now(),
        requested_at = coalesce(requested_at, now()), decline_reason = null
-     where id = $1 and status in ('unscheduled','requested','declined')`,
-    [eid],
+     where id = $1 and status = any($2)`,
+    [eid, BOOKABLE_STATUSES],
   );
+  if (changed === 0) throw new HttpError(409, "This event can't be marked confirmed.");
   res.json({ ok: true });
 });
 
@@ -181,11 +197,12 @@ events.post("/events/:id/cancel", async (req, res) => {
 
 events.post("/events/:id/restore", async (req, res) => {
   const eid = parse(id, req.params.id);
-  await query(
+  const changed = await execute(
     `update events set status = 'unscheduled', requested_at = null, confirmed_at = null, responded_at = null,
        decline_reason = null where id = $1 and status = 'cancelled'`,
     [eid],
   );
+  if (changed === 0) throw new HttpError(409, "Only cancelled events can be restored.");
   res.json({ ok: true });
 });
 
@@ -193,13 +210,14 @@ events.get("/events/:id/calendar.ics", async (req, res) => {
   const ctx = await eventContext(parse(id, req.params.id));
   if (!ctx) throw notFound("Event");
   res.setHeader("Content-Type", "text/calendar; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="event-${ctx.id}.ics"`);
+  const slug = `${ctx.location_name}-${ctx.date}`.replace(/[^\w-]+/g, "-").toLowerCase();
+  res.setHeader("Content-Disposition", `attachment; filename="${slug}.ics"`);
   res.send(buildIcs(ctx, "PUBLISH"));
 });
 
 events.post("/events/:id/assignments", async (req, res) => {
   const eid = parse(id, req.params.id);
-  const body = parse(z.object({ staff_id: id, scheduled_hours: money }), req.body);
+  const body = parse(z.object({ staff_id: id, scheduled_hours: amount }), req.body);
   const row = await one<{ id: number }>(
     `insert into assignments (event_id, staff_id, scheduled_hours) values ($1, $2, $3)
      on conflict (event_id, staff_id) do update set scheduled_hours = excluded.scheduled_hours returning id`,
@@ -211,7 +229,7 @@ events.post("/events/:id/assignments", async (req, res) => {
 events.patch("/assignments/:id", async (req, res) => {
   const aid = parse(id, req.params.id);
   const body = parse(
-    z.object({ scheduled_hours: money, actual_hours: money.nullable() }).partial().strict(),
+    z.object({ scheduled_hours: amount, actual_hours: amount.nullable() }).partial().strict(),
     req.body,
   );
   const keys = Object.keys(body) as (keyof typeof body)[];
@@ -230,7 +248,7 @@ events.delete("/assignments/:id", async (req, res) => {
 
 const expenseBody = z.object({
   category: z.enum(EXPENSE_CATEGORIES),
-  amount: money,
+  amount: amount,
   note: z.string().default(""),
 });
 
@@ -252,14 +270,15 @@ events.delete("/expenses/:id", async (req, res) => {
 const optionalCount = count.nullable();
 
 const closeOut = z.object({
-  actual_hours: z.array(z.object({ assignment_id: id, hours: money })).default([]),
-  expenses: z.partialRecord(z.enum(EXPENSE_CATEGORIES), money).default({}),
+  // null hours means "worked as scheduled".
+  actual_hours: z.array(z.object({ assignment_id: id, hours: amount.nullable() })).default([]),
+  expenses: z.partialRecord(z.enum(EXPENSE_CATEGORIES), amount).default({}),
   quantity_left: z.array(z.object({ item_id: id, quantity: count })).default([]),
   results: z.object({
     interactions: optionalCount,
     samples: optionalCount,
     leads: optionalCount,
-    sales: money.nullable(),
+    sales: amount.nullable(),
   }),
   notes: z.string().optional(),
 });
@@ -271,16 +290,16 @@ const closeOut = z.object({
 events.post("/events/:id/close-out", async (req, res) => {
   const eid = parse(id, req.params.id);
   const body = parse(closeOut, req.body);
-  const e = await one<{ status: EventStatus; primary_goal: "interactions" | "samples" | "leads" }>(
+  const e = await one<{ status: EventStatus; primary_goal: PrimaryGoal }>(
     "select e.status, c.primary_goal from events e join campaigns c on c.id = e.campaign_id where e.id = $1",
     [eid],
   );
   if (!e) throw notFound("Event");
-  if (e.status !== "needs_results" && e.status !== "complete") {
+  if (!RESULT_STATUSES.includes(e.status)) {
     throw new HttpError(400, "Results can be entered once the event has happened.");
   }
   if (body.results[e.primary_goal] == null) {
-    throw new HttpError(400, `${e.primary_goal[0].toUpperCase()}${e.primary_goal.slice(1)} is required for this campaign.`);
+    throw new HttpError(400, `${GOAL_LABEL[e.primary_goal]} is required for this campaign.`);
   }
   await tx(async (db) => {
     for (const a of body.actual_hours) {
@@ -330,23 +349,8 @@ events.post("/events/:id/close-out", async (req, res) => {
 /** Public endpoints used by location contacts from the booking email. */
 export const respond = Router();
 
-type TokenEvent = {
-  id: number;
-  status: EventStatus;
-  date: string;
-  start_time: string;
-  end_time: string;
-  expired: boolean;
-  location_name: string;
-  address: string;
-  city: string;
-  client_name: string;
-  agency_name: string;
-  decline_reason: string | null;
-};
-
 async function eventByToken(token: string) {
-  return one<TokenEvent>(
+  return one<BookingResponse & { id: number }>(
     `select e.id, e.status, to_char(e.date, 'YYYY-MM-DD') as date, to_char(e.start_time, 'HH24:MI') as start_time,
        to_char(e.end_time, 'HH24:MI') as end_time, e.decline_reason,
        e.date < (now() at time zone a.timezone)::date as expired,
@@ -372,17 +376,19 @@ respond.post("/respond/:token", async (req, res) => {
   const e = await eventByToken(req.params.token);
   if (!e) throw new HttpError(404, "This link is no longer valid.");
   if (e.expired) throw new HttpError(410, "This event date has passed.");
-  if (!ACTIVE_BOOKING.includes(e.status)) throw new HttpError(409, "This booking can no longer be changed.");
-  if (body.answer === "confirm") {
-    await query(
-      "update events set status = 'confirmed', confirmed_at = now(), responded_at = now(), decline_reason = null where id = $1",
-      [e.id],
-    );
-  } else {
-    await query(
-      "update events set status = 'declined', confirmed_at = null, responded_at = now(), decline_reason = $2 where id = $1",
-      [e.id, body.reason || null],
-    );
-  }
+  if (!BOOKED_STATUSES.includes(e.status)) throw new HttpError(409, "This booking can no longer be changed.");
+  // The token and status guards make a stale link a no-op if the agency rebooked or cancelled meanwhile.
+  const guard = "where response_token = $1 and status = any($2)";
+  const changed =
+    body.answer === "confirm"
+      ? await execute(
+          `update events set status = 'confirmed', confirmed_at = now(), responded_at = now(), decline_reason = null ${guard}`,
+          [req.params.token, BOOKED_STATUSES],
+        )
+      : await execute(
+          `update events set status = 'declined', confirmed_at = null, responded_at = now(), decline_reason = $3 ${guard}`,
+          [req.params.token, BOOKED_STATUSES, body.reason || null],
+        );
+  if (changed === 0) throw new HttpError(409, "This booking can no longer be changed.");
   res.json(await eventByToken(req.params.token));
 });

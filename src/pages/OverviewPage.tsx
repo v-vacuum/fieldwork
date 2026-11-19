@@ -40,7 +40,7 @@ export function OverviewPage() {
         <Stat label="Active campaigns" value={o.kpis.activeCampaigns} />
         <Stat label="Events in the next 7 days" value={o.kpis.eventsThisWeek} />
         <Stat label="Agency budget used" value={pct(o.kpis.budgetUtilization)} hint="Active and completed campaigns" />
-        <Stat label="Agency profit margin" value={pct(o.kpis.profitMargin)} hint="Client pays minus actual cost" />
+        <Stat label="Agency margin to date" value={pct(o.kpis.profitMargin)} hint="Client pays minus committed cost" />
       </Stats>
 
       <Section title={`Needs attention (${attention.length})`}>
@@ -89,18 +89,18 @@ function MarginChart({ data }: { data: Overview["clientMargins"] }) {
       <ResponsiveContainer width="100%" height={Math.max(120, rows.length * 44)}>
         <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 48, top: 4, bottom: 4 }}>
           <CartesianGrid horizontal={false} stroke="var(--border)" />
-          <XAxis type="number" unit="%" domain={[0, "auto"]} tick={{ fill: "var(--text-muted)", fontSize: 12 }} stroke="var(--border)" />
-          <YAxis type="category" dataKey="client_name" width={150} tick={{ fill: "var(--text)", fontSize: 12 }} stroke="var(--border)" />
+          <XAxis type="number" unit="%" domain={[(min: number) => Math.min(0, min), "auto"]} tick={{ fill: "var(--text-muted)", fontSize: "var(--size-sm)" }} stroke="var(--border)" />
+          <YAxis type="category" dataKey="client_name" width={150} tick={{ fill: "var(--text)", fontSize: "var(--size-sm)" }} stroke="var(--border)" />
           <Tooltip
             cursor={{ fill: "var(--surface)" }}
-            contentStyle={{ background: "var(--bg)", border: "1px solid var(--border-strong)", borderRadius: 4, fontSize: 12 }}
+            contentStyle={{ background: "var(--bg)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", fontSize: "var(--size-sm)" }}
             formatter={(_v, _n, item) => {
               const d = item.payload as (typeof rows)[number];
               return [`${pct(d.margin)} · ${money(d.client_pays - d.cost)} on ${money(d.client_pays)}`, "Margin"];
             }}
           />
           <Bar dataKey="marginPct" fill="var(--fill)" barSize={16} isAnimationActive={false}>
-            <LabelList dataKey="marginPct" position="right" formatter={(v) => `${v}%`} style={{ fill: "var(--text)", fontSize: 12 }} />
+            <LabelList dataKey="marginPct" position="right" formatter={(v) => `${v}%`} style={{ fill: "var(--text)", fontSize: "var(--size-sm)" }} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
