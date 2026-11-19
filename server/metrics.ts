@@ -19,9 +19,9 @@ import {
   type CampaignMetrics,
   type CostBreakdown,
   type EventMetrics,
-  NO_RESPONSE_DAYS,
   type PrimaryGoal,
   emptyBreakdown,
+  hasNoResponse,
   headlineFor,
   isLive,
   ratio,
@@ -329,7 +329,7 @@ export function sortByHeadline<T extends { headline: number | null }>(rows: T[])
 
 export function attentionItems(snap: Snapshot): AttentionItem[] {
   const items: AttentionItem[] = [];
-  const cutoff = Date.now() - NO_RESPONSE_DAYS * 86_400_000;
+  const now = Date.now();
   const label = (e: EventRow) => {
     const s = snap.summarizeEvent(e);
     return { title: `${s.location_name} · ${day(s.date)}`, campaign: `${s.client_name} — ${s.campaign_name}` };
@@ -338,7 +338,7 @@ export function attentionItems(snap: Snapshot): AttentionItem[] {
 
   for (const e of snap.events) {
     const { title, campaign } = label(e);
-    if (e.status === "requested" && e.requested_at && new Date(e.requested_at).getTime() < cutoff) {
+    if (hasNoResponse(e, now)) {
       items.push({ kind: "no_response", title, detail: campaign, href: eventHref(e) });
     }
     if (e.status === "declined") {
@@ -369,7 +369,7 @@ export function attentionItems(snap: Snapshot): AttentionItem[] {
       kind: "needs_results",
       title: `${needsResults.length} event${needsResults.length === 1 ? "" : "s"} waiting for results`,
       detail: "Close out in the grid",
-      href: "/events?status=needs_results",
+      href: "/close-out",
     });
   }
 

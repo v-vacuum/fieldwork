@@ -4,7 +4,7 @@ const numberFmt = new Intl.NumberFormat("en-CA");
 const pctFmt = new Intl.NumberFormat("en-CA", { style: "percent", maximumFractionDigits: 0 });
 import { dayYear } from "../shared/format.ts";
 
-export { day, dayYear } from "../shared/format.ts";
+export { day, dayYear, shortDay } from "../shared/format.ts";
 
 const stampFmt = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 

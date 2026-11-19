@@ -62,6 +62,36 @@ export const COST_CATEGORY_LABEL: Record<CostCategory, string> = {
 };
 
 export const NO_RESPONSE_DAYS = 3;
+const DAY_MS = 86_400_000;
+
+/**
+ * What people see as an event's status. Adds "no response" to the stored statuses: a request
+ * the location hasn't answered for NO_RESPONSE_DAYS.
+ */
+export const EVENT_DISPLAY_STATUSES = [
+  "unscheduled",
+  "requested",
+  "no_response",
+  "confirmed",
+  "declined",
+  "needs_results",
+  "complete",
+  "cancelled",
+] as const;
+export type EventDisplayStatus = (typeof EVENT_DISPLAY_STATUSES)[number];
+
+export const EVENT_DISPLAY_STATUS_LABEL: Record<EventDisplayStatus, string> = {
+  ...EVENT_STATUS_LABEL,
+  no_response: "No response",
+};
+
+export type EventStatusSource = { status: EventStatus; requested_at: string | null };
+
+export function hasNoResponse(e: EventStatusSource, now = Date.now()) {
+  return e.status === "requested" && e.requested_at != null && new Date(e.requested_at).getTime() < now - NO_RESPONSE_DAYS * DAY_MS;
+}
+
+export const eventDisplayStatus = (e: EventStatusSource, now = Date.now()): EventDisplayStatus => (hasNoResponse(e, now) ? "no_response" : e.status);
 
 /** Statuses from which a booking request can be (re)sent or the event marked confirmed. */
 export const BOOKABLE_STATUSES: readonly EventStatus[] = ["unscheduled", "requested", "declined"];
@@ -134,14 +164,16 @@ export function headlineFor(goal: PrimaryGoal, m: { costPerInteraction: number |
 
 export const emptyBreakdown = (): CostBreakdown => ({ labour: 0, travel: 0, materials: 0, vendor: 0, other: 0 });
 
-export type AttentionKind =
-  | "no_response"
-  | "declined"
-  | "needs_results"
-  | "over_budget"
-  | "no_staff"
-  | "campaign_overspend"
-  | "double_booked";
+export const ATTENTION_KINDS = [
+  "no_response",
+  "declined",
+  "needs_results",
+  "over_budget",
+  "no_staff",
+  "campaign_overspend",
+  "double_booked",
+] as const;
+export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 
 export const ATTENTION_LABEL: Record<AttentionKind, string> = {
   no_response: `No response after ${NO_RESPONSE_DAYS} days`,
