@@ -3,7 +3,7 @@ import path from "node:path";
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import { z } from "zod";
-import { createSession, destroySession, requireAuth, sessionUser, verifyPassword } from "./auth.ts";
+import { createSession, destroySession, hashPassword, requireAuth, sessionUser, verifyPassword } from "./auth.ts";
 import { migrate, one, query } from "./db.ts";
 import { sendDueReminders } from "./email.ts";
 import { errorHandler, HttpError, parse } from "./http.ts";
@@ -31,14 +31,29 @@ app.use("/api", (req, _res, next) => {
   next(safe || req.get("X-Requested-With") === "fieldwork" ? undefined : new HttpError(403, "Missing request header."));
 });
 
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const LOGIN_MAX_ATTEMPTS = 20;
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+// Checked when the email is unknown so response time doesn't reveal which emails exist.
+const DUMMY_HASH = hashPassword("not-a-real-password");
+
 app.post("/api/login", async (req, res) => {
+  const key = req.ip ?? "unknown";
+  const now = Date.now();
+  const attempt = loginAttempts.get(key);
+  if (attempt && attempt.resetAt > now && attempt.count >= LOGIN_MAX_ATTEMPTS) {
+    throw new HttpError(429, "Too many sign-in attempts. Try again in a few minutes.");
+  }
+  loginAttempts.set(key, attempt && attempt.resetAt > now ? { ...attempt, count: attempt.count + 1 } : { count: 1, resetAt: now + LOGIN_WINDOW_MS });
   const body = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string() }), req.body);
   const user = await one<{ id: number; password_hash: string }>("select id, password_hash from users where email = $1", [
     body.email,
   ]);
-  if (!user || !verifyPassword(body.password, user.password_hash)) {
+  const valid = verifyPassword(body.password, user?.password_hash ?? DUMMY_HASH);
+  if (!user || !valid) {
     throw new HttpError(401, "Email or password is incorrect.");
   }
+  loginAttempts.delete(key);
   await query("delete from sessions where expires_at < now()");
   await createSession(res, user.id);
   res.json({ ok: true });

@@ -5,7 +5,7 @@ import { BOOKABLE_STATUSES, EVENT_STATUSES, EVENT_STATUS_LABEL, type EventStatus
 import { api, useAction, useApi } from "../api.ts";
 import { EventTable } from "../components.tsx";
 import { pct, range, unitMoney } from "../format.ts";
-import { Button, Field, FormError, Select } from "../ui/controls.tsx";
+import { Button, Field, FormError, Input, Select } from "../ui/controls.tsx";
 import { CampaignStatusBadge, LoadError, Loading, Stat, Stats } from "../ui/data.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { PageHeader, Section, Tabs, useTab } from "../ui/layout.tsx";
@@ -32,9 +32,8 @@ export function CampaignPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [dialog, setDialog] = useState<"book" | "edit" | null>(null);
+  const [dialog, setDialog] = useState<"book" | "edit" | "duplicate" | null>(null);
 
-  const duplicate = useAction(() => api<{ id: number }>(`/campaigns/${id}/duplicate`, { method: "POST" }));
 
   if (q.isPending) return <Loading />;
   if (q.error) return <LoadError error={q.error} />;
@@ -64,19 +63,7 @@ export function CampaignPage() {
         actions={
           <>
             <Button onClick={() => setDialog("edit")}>Edit</Button>
-            <Button
-              disabled={duplicate.isPending}
-              onClick={() =>
-                duplicate.mutate(undefined, {
-                  onSuccess: (r) => {
-                    toast("Campaign duplicated as a draft.");
-                    navigate(`/campaigns/${r.id}`);
-                  },
-                })
-              }
-            >
-              Duplicate
-            </Button>
+            <Button onClick={() => setDialog("duplicate")}>Duplicate</Button>
             <Button onClick={() => setDialog("book")}>Send booking requests</Button>
             <Button variant="primary" onClick={() => setParam("tab", "report")}>
               Generate report
@@ -114,6 +101,16 @@ export function CampaignPage() {
         onSent={() => setSelected(new Set())}
       />
       {dialog === "edit" && <EditCampaignDialog open onClose={() => setDialog(null)} campaign={c} />}
+      {dialog === "duplicate" && (
+        <DuplicateDialog
+          campaign={c}
+          onClose={() => setDialog(null)}
+          onDone={(newId) => {
+            toast("Campaign duplicated as a draft. Its events are unscheduled.");
+            navigate(`/campaigns/${newId}`);
+          }}
+        />
+      )}
       <AddEventDialog open={params.get("add") === "event"} onClose={() => setParam("add", null)} campaign={c} />
       <ImportDialog open={params.get("add") === "import"} onClose={() => setParam("add", null)} campaign={c} />
     </>
@@ -259,6 +256,39 @@ function BookingDialog({
         when they answer. They get a reminder the day before.
       </p>
       <FormError error={send.error} />
+    </Dialog>
+  );
+}
+
+function DuplicateDialog({ campaign, onClose, onDone }: { campaign: CampaignDetail; onClose: () => void; onDone: (id: number) => void }) {
+  const [start, setStart] = useState(campaign.start_date);
+  const duplicate = useAction(() => api<{ id: number }>(`/campaigns/${campaign.id}/duplicate`, { body: { start_date: start } }));
+  const shiftDays = Math.round((Date.parse(start) - Date.parse(campaign.start_date)) / 86_400_000);
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Duplicate campaign"
+      subtitle={campaign.name}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={!start || duplicate.isPending} onClick={() => duplicate.mutate(undefined, { onSuccess: (r) => onDone(r.id) })}>
+            Duplicate
+          </Button>
+        </>
+      }
+    >
+      <p className="muted">
+        Copies the campaign, its {campaign.events.filter((e) => e.status !== "cancelled").length} events and inventory items as a draft. Staff,
+        costs and results aren’t copied.
+      </p>
+      <Field label="New start date" hint={shiftDays === 0 ? "Events keep their dates" : `Every event moves ${Math.abs(shiftDays)} days ${shiftDays > 0 ? "later" : "earlier"}`}>
+        {(p) => <Input {...p} type="date" required value={start} onChange={(e) => setStart(e.target.value)} />}
+      </Field>
+      <FormError error={duplicate.error} />
     </Dialog>
   );
 }

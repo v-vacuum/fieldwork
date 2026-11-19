@@ -179,20 +179,24 @@ campaigns.patch("/campaigns/:id", async (req, res) => {
 
 campaigns.post("/campaigns/:id/duplicate", async (req, res) => {
   const cid = parse(id, req.params.id);
+  const body = parse(z.object({ start_date: isoDate.optional() }), req.body ?? {});
   const created = await tx(async (db) => {
-    const r = await db.query<{ id: number }>(
+    // Days to move the copy by: zero keeps the original dates.
+    const r = await db.query<{ id: number; shift: number }>(
       `insert into campaigns (client_id, name, start_date, end_date, client_pays, cost_budget, primary_goal, planned_event_count, status)
-       select client_id, name || ' (copy)', start_date, end_date, client_pays, cost_budget, primary_goal, planned_event_count, 'draft'
-       from campaigns where id = $1 returning id`,
-      [cid],
+       select client_id, name || ' (copy)', coalesce($2::date, start_date),
+         end_date + (coalesce($2::date, start_date) - start_date), client_pays, cost_budget, primary_goal, planned_event_count, 'draft'
+       from campaigns where id = $1
+       returning id, start_date - (select start_date from campaigns where id = $1) as shift`,
+      [cid, body.start_date ?? null],
     );
     if (r.rows.length === 0) throw notFound("Campaign");
-    const newId = r.rows[0].id;
+    const { id: newId, shift } = r.rows[0];
     await db.query(
       `insert into events (campaign_id, location_id, date, start_time, end_time, cost_budget, notes)
-       select $2, location_id, date, start_time, end_time, cost_budget, '' from events
+       select $2, location_id, date + $3::int, start_time, end_time, cost_budget, '' from events
        where campaign_id = $1 and status <> 'cancelled'`,
-      [cid, newId],
+      [cid, newId, shift],
     );
     await db.query("insert into inventory_items (campaign_id, name) select $2, name from inventory_items where campaign_id = $1", [
       cid,
