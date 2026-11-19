@@ -1,0 +1,35 @@
+# Fieldwork
+
+Operations and profitability dashboard for experiential marketing agencies (working name; the PRD calls it EventSync). Covers one workflow end to end: create a campaign → import events → send booking requests → staff events → log costs, inventory and results → client report and profit summary.
+
+## Run locally
+
+Needs Node 22+, pnpm and Postgres.
+
+```sh
+pnpm install
+createdb fieldwork          # or set DATABASE_URL
+pnpm seed                   # fictional agency with a 30-event campaign
+pnpm dev                    # http://localhost:3000
+```
+
+Sign in with `demo@fieldwork.test` / `fieldwork`.
+
+## Environment
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgres://localhost:5432/fieldwork` | Postgres connection |
+| `PORT` | `3000` | HTTP port |
+| `APP_URL` | `http://localhost:$PORT` | Base URL used in confirm / decline email links |
+| `RESEND_API_KEY` | unset | Sends real email through Resend. Unset: emails are logged to Settings → Email outbox |
+| `EMAIL_FROM` | `Fieldwork <onboarding@resend.dev>` | Sender address for Resend |
+| `ANTHROPIC_API_KEY` | unset | Turns on the "Ask a question" chat panel |
+
+## Production
+
+```sh
+pnpm build && pnpm start
+```
+
+Sample CSV for import: `public/events-template.csv` (30 events, also downloadable from the import dialog).

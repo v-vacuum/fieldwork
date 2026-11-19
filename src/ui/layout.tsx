@@ -1,0 +1,72 @@
+import type { ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
+
+export function PageHeader({
+  title,
+  eyebrow,
+  meta,
+  actions,
+}: {
+  title: ReactNode;
+  eyebrow?: ReactNode;
+  meta?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="page-header">
+      <div className="page-header-text">
+        {eyebrow && <span className="small muted">{eyebrow}</span>}
+        <h1>{title}</h1>
+        {meta && <div className="row muted">{meta}</div>}
+      </div>
+      {actions && <div className="row no-print">{actions}</div>}
+    </header>
+  );
+}
+
+export function Section({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="section">
+      <div className="spread">
+        <h2>{title}</h2>
+        {actions && <div className="row no-print">{actions}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Tabs backed by a search param so each tab is linkable and survives reloads. */
+export function useTab<T extends string>(tabs: readonly T[], param = "tab"): T {
+  const [params] = useSearchParams();
+  const value = params.get(param) as T | null;
+  return value && tabs.includes(value) ? value : tabs[0];
+}
+
+export function Tabs<T extends string>({
+  tabs,
+  labels,
+  current,
+  param = "tab",
+}: {
+  tabs: readonly T[];
+  labels: Record<T, string>;
+  current: T;
+  param?: string;
+}) {
+  const [params] = useSearchParams();
+  return (
+    <nav className="tabs no-print" aria-label="Sections">
+      {tabs.map((t) => {
+        const next = new URLSearchParams(params);
+        next.set(param, t);
+        next.delete("event");
+        return (
+          <Link key={t} className="tab" to={{ search: next.toString() }} aria-current={t === current ? "page" : undefined}>
+            {labels[t]}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

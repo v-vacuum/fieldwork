@@ -1,0 +1,6 @@
+run = "pnpm install && pnpm build && pnpm start"
+modules = ["nodejs-22", "postgresql-16"]
+
+[deployment]
+build = ["sh", "-c", "pnpm install && pnpm build"]
+run = ["sh", "-c", "pnpm start"]

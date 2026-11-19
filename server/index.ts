@@ -1,0 +1,78 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import express from "express";
+import { createServer as createViteServer } from "vite";
+import { z } from "zod";
+import { createSession, destroySession, requireAuth, sessionUser, verifyPassword } from "./auth.ts";
+import { migrate, one } from "./db.ts";
+import { sendDueReminders } from "./email.ts";
+import { errorHandler, HttpError, parse } from "./http.ts";
+import { refreshStatuses } from "./metrics.ts";
+import { ai } from "./routes/ai.ts";
+import { campaigns } from "./routes/campaigns.ts";
+import { directory } from "./routes/directory.ts";
+import { events, respond } from "./routes/events.ts";
+
+const PORT = Number(process.env.PORT ?? 3000);
+const JOB_INTERVAL_MS = 60_000;
+const isProd = process.env.NODE_ENV === "production";
+const root = path.resolve(import.meta.dirname, "..");
+
+await migrate();
+
+const app = express();
+app.use(express.json({ limit: "2mb" }));
+
+app.post("/api/login", async (req, res) => {
+  const body = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string() }), req.body);
+  const user = await one<{ id: number; password_hash: string }>("select id, password_hash from users where email = $1", [
+    body.email,
+  ]);
+  if (!user || !verifyPassword(body.password, user.password_hash)) {
+    throw new HttpError(401, "Email or password is incorrect.");
+  }
+  await createSession(res, user.id);
+  res.json({ ok: true });
+});
+
+app.post("/api/logout", async (req, res) => {
+  await destroySession(req, res);
+  res.json({ ok: true });
+});
+
+app.get("/api/me", async (req, res) => {
+  const user = await sessionUser(req);
+  if (!user) throw new HttpError(401, "Sign in to continue.");
+  const agency = await one<{ name: string; logo_data_url: string | null }>(
+    "select name, logo_data_url from agency where id = 1",
+  );
+  res.json({ email: user.email, agency });
+});
+
+app.use("/api", respond);
+app.use("/api", requireAuth, campaigns, events, directory, ai);
+app.use("/api", (_req, _res, next) => next(new HttpError(404, "Not found.")));
+app.use(errorHandler);
+
+if (isProd) {
+  const dist = path.join(root, "dist");
+  if (!existsSync(dist)) throw new Error("Run `pnpm build` before `pnpm start`.");
+  app.use(express.static(dist));
+  app.get("/{*path}", (_req, res) => res.sendFile(path.join(dist, "index.html")));
+} else {
+  const vite = await createViteServer({ root, server: { middlewareMode: true }, appType: "spa" });
+  app.use(vite.middlewares);
+}
+
+async function runJobs() {
+  try {
+    await refreshStatuses();
+    await sendDueReminders();
+  } catch (err) {
+    console.error("Scheduled job failed", err);
+  }
+}
+await runJobs();
+setInterval(runJobs, JOB_INTERVAL_MS);
+
+app.listen(PORT, () => console.log(`Fieldwork running at http://localhost:${PORT}`));

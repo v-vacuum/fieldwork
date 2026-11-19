@@ -1,0 +1,193 @@
+import type {
+  AttentionItem,
+  CampaignMetrics,
+  CampaignStatus,
+  CostBreakdown,
+  EventMetrics,
+  EventStatus,
+  ExpenseCategory,
+  PrimaryGoal,
+} from "./domain.ts";
+
+export type Agency = {
+  name: string;
+  timezone: string;
+  reply_email: string;
+  logo_data_url: string | null;
+};
+
+export type Client = { id: number; name: string; contact_name: string; contact_email: string };
+
+export type Campaign = {
+  id: number;
+  client_id: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  client_pays: number;
+  cost_budget: number;
+  primary_goal: PrimaryGoal;
+  planned_event_count: number;
+  status: CampaignStatus;
+};
+
+export type Location = {
+  id: number;
+  name: string;
+  address: string;
+  city: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+};
+
+export type EventRow = {
+  id: number;
+  campaign_id: number;
+  location_id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
+  cost_budget: number;
+  status: EventStatus;
+  notes: string;
+  requested_at: string | null;
+  responded_at: string | null;
+  confirmed_at: string | null;
+  decline_reason: string | null;
+  reminder_sent_at: string | null;
+  completed_at: string | null;
+};
+
+export type Staff = { id: number; name: string; email: string; hourly_rate: number };
+
+export type Assignment = {
+  id: number;
+  event_id: number;
+  staff_id: number;
+  scheduled_hours: number;
+  actual_hours: number | null;
+};
+
+export type InventoryItem = { id: number; campaign_id: number; name: string };
+
+export type InventoryRecord = {
+  event_id: number;
+  item_id: number;
+  quantity_sent: number;
+  quantity_left: number | null;
+};
+
+export type Expense = { id: number; event_id: number; category: ExpenseCategory; amount: number; note: string };
+
+export type ResultRow = {
+  event_id: number;
+  interactions: number | null;
+  samples: number | null;
+  leads: number | null;
+  sales: number | null;
+};
+
+export type EventSummary = EventRow & {
+  location_name: string;
+  location_city: string;
+  campaign_name: string;
+  client_id: number;
+  client_name: string;
+  primary_goal: PrimaryGoal;
+  metrics: EventMetrics;
+  results: ResultRow | null;
+};
+
+export type EmailRecord = {
+  id: number;
+  event_id: number | null;
+  kind: string;
+  to_address: string;
+  subject: string;
+  html: string;
+  delivered_via: string;
+  sent_at: string;
+};
+
+export type EventDetail = EventSummary & {
+  location: Location;
+  campaign: Campaign;
+  client: Client;
+  assignments: (Assignment & { staff_name: string; hourly_rate: number; conflicts: string[] })[];
+  inventory: (InventoryRecord & { item_name: string })[];
+  items: InventoryItem[];
+  expenses: Expense[];
+  emails: EmailRecord[];
+};
+
+export type CloseOutRow = EventSummary & {
+  assignments: { id: number; staff_name: string; scheduled_hours: number; actual_hours: number | null }[];
+  items: { item_id: number; item_name: string; quantity_sent: number; quantity_left: number | null }[];
+  expenses: Record<ExpenseCategory, number>;
+};
+
+export type CampaignSummary = Campaign & { client_name: string; metrics: CampaignMetrics };
+
+export type InventoryUsage = { item_id: number; item_name: string; sent: number; left: number; used: number };
+
+export type LocationPerformance = {
+  location_id: number;
+  location_name: string;
+  city: string;
+  events: number;
+  complete: number;
+  cost: number;
+  results: { interactions: number; samples: number; leads: number; sales: number };
+  costPerInteraction: number | null;
+  costPerSample: number | null;
+  costPerLead: number | null;
+  headline: number | null;
+  inventory: InventoryUsage[];
+};
+
+export type CampaignDetail = CampaignSummary & {
+  client: Client;
+  events: EventSummary[];
+  items: InventoryItem[];
+  records: InventoryRecord[];
+  inventory: InventoryUsage[];
+  performance: LocationPerformance[];
+  budgetByCategory: CostBreakdown;
+};
+
+export type ClientMargin = { client_id: number; client_name: string; client_pays: number; cost: number; margin: number | null };
+
+export type Overview = {
+  kpis: {
+    activeCampaigns: number;
+    eventsThisWeek: number;
+    budgetUtilization: number | null;
+    profitMargin: number | null;
+  };
+  attention: AttentionItem[];
+  campaigns: CampaignSummary[];
+  clientMargins: ClientMargin[];
+};
+
+export type StaffSummary = Staff & {
+  upcoming: (Assignment & { campaign_id: number; date: string; start_time: string; end_time: string; location_name: string; campaign_name: string; conflicts: string[] })[];
+};
+
+export type LocationSummary = Location & {
+  today: string;
+  events: EventSummary[];
+  totals: LocationPerformance;
+};
+
+export type CsvEventRow = {
+  date: string;
+  start_time: string;
+  end_time: string;
+  location_name: string;
+  address: string;
+  city: string;
+  contact_name: string;
+  contact_email: string;
+  cost_budget: number;
+};
