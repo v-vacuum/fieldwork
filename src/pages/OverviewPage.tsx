@@ -116,13 +116,13 @@ function HowItWorks({ demoCampaign }: { demoCampaign?: CampaignSummary }) {
         </li>
       </ol>
       <p className="muted">
-        This workspace holds a demo agency, Northfield Activations, partway through several campaigns. Open one to see the steps in action,
-        or start your own.
+        This workspace holds a demo agency, Northfield Activations, partway through several campaigns.
+        {demoCampaign ? ` ${demoCampaign.name} is a good one to explore` : " Open a campaign to see the steps in action"}, or start your own.
       </p>
       <div className="row">
         {demoCampaign && (
           <ButtonLink to={`/campaigns/${demoCampaign.id}`} variant="primary">
-            Open the demo campaign ({demoCampaign.name})
+            Open the demo campaign
           </ButtonLink>
         )}
         <ButtonLink to="/campaigns/new">Start a new campaign</ButtonLink>
