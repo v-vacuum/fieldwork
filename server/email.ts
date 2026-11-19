@@ -2,7 +2,11 @@ import { randomBytes } from "node:crypto";
 import { day, dayYear } from "../shared/format.ts";
 import { one, query } from "./db.ts";
 
-export const APP_URL = process.env.APP_URL ?? `http://localhost:${process.env.PORT ?? 3000}`;
+export const APP_URL =
+  process.env.APP_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : `http://localhost:${process.env.PORT ?? 3000}`);
 
 type EmailKind = "booking_request" | "reminder" | "cancellation";
 

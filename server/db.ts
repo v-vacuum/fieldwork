@@ -10,8 +10,10 @@ pg.types.setTypeParser(INT8_OID, (v) => Number.parseInt(v, 10));
 // Calendar dates stay as "YYYY-MM-DD" strings so they never shift across time zones.
 pg.types.setTypeParser(DATE_OID, (v) => v);
 
+// A direct connection is preferred when offered: the boot lock is a session-level advisory
+// lock, which connection poolers in transaction mode don't keep.
 export const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL ?? "postgres://localhost:5432/fieldwork",
+  connectionString: process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? "postgres://localhost:5432/fieldwork",
 });
 
 export async function query<T>(text: string, params: unknown[] = []): Promise<T[]> {
