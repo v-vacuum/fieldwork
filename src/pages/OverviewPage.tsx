@@ -154,7 +154,7 @@ function AttentionList({ items }: { items: AttentionItem[] }) {
 function MarginChart({ data }: { data: Overview["clientMargins"] }) {
   const rows = data.map((d) => ({ ...d, marginPct: d.margin == null ? 0 : Math.round(d.margin * 100) }));
   return (
-    <div className="box">
+    <div className="box chart">
       <ResponsiveContainer width="100%" height={Math.max(120, rows.length * 44)}>
         <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 48, top: 4, bottom: 4 }}>
           <CartesianGrid horizontal={false} stroke="var(--border)" />

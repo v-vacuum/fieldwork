@@ -983,6 +983,11 @@ textarea.control {
   gap: var(--space-1);
 }
 
+/* Charts measure their width after first paint; clipping stops that first frame from widening the page. */
+.chart {
+  overflow: hidden;
+}
+
 .nowrap {
   white-space: nowrap;
 }
