@@ -13,7 +13,7 @@ pnpm seed                   # fictional agency with a 30-event campaign
 pnpm dev                    # http://localhost:3000
 ```
 
-Sign in with `demo@fieldwork.test` / `fieldwork`.
+There is no sign-in: everyone opens the same demo workspace. Settings → Reset demo data restores it.
 
 ## Environment
 
@@ -32,6 +32,10 @@ Sign in with `demo@fieldwork.test` / `fieldwork`.
 ```sh
 pnpm build && pnpm start
 ```
+
+## Vercel
+
+`pnpm build:vercel` writes `.vercel/output` (static site plus one Node function for `/api`), and `vercel.json` runs it on deploy. The project needs a Postgres `DATABASE_URL` (for example Neon from the Vercel Marketplace). The first request creates the schema and the demo agency. A daily cron at `/api/cron/jobs` sends event reminders; set `CRON_SECRET` to protect it.
 
 Browser checks (server must be running): `npx tsx e2e/verify.ts <screenshot-dir>`.
 
