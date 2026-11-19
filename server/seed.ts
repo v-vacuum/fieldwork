@@ -1,12 +1,9 @@
-import { hashPassword } from "./auth.ts";
 import { migrate, one, pool, query } from "./db.ts";
 import { sendBookingRequest } from "./email.ts";
 import { agencyToday, refreshStatuses } from "./metrics.ts";
 
-export const DEMO_EMAIL = "demo@fieldwork.test";
-export const DEMO_PASSWORD = "fieldwork";
-
-let state = 42;
+const RANDOM_SEED = 42;
+let state = RANDOM_SEED;
 const rand = () => {
   state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
   return state / 2_147_483_648;
@@ -63,12 +60,13 @@ export async function seed() {
 }
 
 async function seedData() {
+  // Same sequence every time, so a reset gives the identical demo.
+  state = RANDOM_SEED;
   await migrate();
   await query(
-    "truncate emails, results, expenses, inventory_records, inventory_items, assignments, staff, events, locations, campaigns, clients, sessions, users, agency restart identity cascade",
+    "truncate emails, results, expenses, inventory_records, inventory_items, assignments, staff, events, locations, campaigns, clients, agency restart identity cascade",
   );
   await query("insert into agency (name, timezone, reply_email) values ('Northfield Activations', 'America/Edmonton', 'ops@northfield.example')");
-  await query("insert into users (email, password_hash) values ($1, $2)", [DEMO_EMAIL, hashPassword(DEMO_PASSWORD)]);
 
   const today = await agencyToday();
 
@@ -328,7 +326,7 @@ async function seedData() {
   });
 
   await refreshStatuses();
-  console.log(`Seeded. Sign in with ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
+  console.log("Seeded the demo agency.");
 }
 
 if (process.argv[1]?.endsWith("seed.ts")) {

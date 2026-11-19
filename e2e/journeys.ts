@@ -27,14 +27,11 @@ async function shot(page: Page, name: string, fullPage = true) {
   log("SHOT", p);
 }
 
-async function login(browser: Browser): Promise<{ ctx: BrowserContext; page: Page }> {
+async function open(browser: Browser): Promise<{ ctx: BrowserContext; page: Page }> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const page = await ctx.newPage();
   watch(page, "app");
   await page.goto(BASE);
-  await page.getByLabel("Email").fill("demo@fieldwork.test");
-  await page.getByLabel("Password").fill("fieldwork");
-  await page.getByRole("button", { name: /sign in/i }).click();
   await page.getByRole("heading", { name: "Overview" }).waitFor();
   return { ctx, page };
 }
@@ -55,7 +52,7 @@ const STEPS: Record<string, (page: Page, browser: Browser) => Promise<void>> = {
   async create(page) {
     const t0 = Date.now();
     await page.getByRole("link", { name: "Campaigns" }).click();
-    await page.getByRole("link", { name: "New campaign" }).click();
+    await page.getByRole("link", { name: "New campaign", exact: true }).click();
     await page.getByLabel("Client", { exact: true }).selectOption({ label: "+ New client" });
     await page.getByLabel("Client name").fill("Northwind Kombucha");
     await page.getByLabel("Contact name").fill("Sam Ortega");
@@ -115,7 +112,7 @@ const STEPS: Record<string, (page: Page, browser: Browser) => Promise<void>> = {
     state.confirmHref = confirmHref;
     state.declineHref = declineHref;
 
-    // Location contact: fresh context, no login
+    // Location contact: fresh browser context
     const pub = await browser.newContext({ viewport: { width: 420, height: 860 } });
     const pp = await pub.newPage();
     watch(pp, "public");
@@ -220,7 +217,7 @@ Object.assign(STEPS, {
   async staff(page: Page) {
     const id = state.campaignId;
     await page.goto(`${BASE}/`);
-    const item = page.locator(".list-link", { hasText: "Confirmed, no staff" }).filter({ hasText: "Winter Kombucha" }).first();
+    const item = page.locator(".list-link", { hasText: "Confirmed, no staff" }).filter({ hasText: "Northgate Grocer Cochrane" }).first();
     await item.click();
     const panel = page.locator("dialog[open]");
     await panel.getByRole("heading", { name: /Staff \(0\)/ }).waitFor();
@@ -287,8 +284,7 @@ Object.assign(STEPS, {
     log("toast:", await toast(page));
     // Negative sent
     await inputs.nth(3).fill("-5");
-    await page.getByRole("button", { name: "Save quantities" }).click();
-    await page.waitForTimeout(600);
+    log("save disabled for negative:", await page.getByRole("button", { name: "Save quantities" }).isDisabled());
     log("negative sent alert:", await page.locator("[role=alert]").allInnerTexts());
     await shot(page, "inventory-negative");
     const recs = (await apiGet(page, `/campaigns/${id}`)).records;
@@ -325,7 +321,7 @@ Object.assign(STEPS, {
     log("row0 negative + missing goal:", await grid1.locator("[role=alert]").allInnerTexts());
     await shot(page, "closeout-validation", false);
     // Quantity left > sent
-    const left = grid1.getByRole("spinbutton", { name: /^Sample cups left, Riverbend Market Inglewood/ });
+    const left = grid1.getByRole("textbox", { name: /^Sample cups left, Riverbend Market Inglewood/ });
     await left.fill("500");
     await page.keyboard.press("Enter");
     await page.waitForTimeout(300);
@@ -425,7 +421,6 @@ Object.assign(STEPS, {
 });
 
 const LOGO = "/private/tmp/claude-501/-Users-viviv-Desktop/dd687b08-fe8f-4835-96b2-da57edd57e00/scratchpad/logo.svg";
-const text = (page: Page) => page.locator("main").innerText();
 
 Object.assign(STEPS, {
   async monitor(page: Page) {
@@ -514,6 +509,9 @@ Object.assign(STEPS, {
     // Duplicate
     await page.goto(`${BASE}/campaigns/${id}`);
     await page.getByRole("button", { name: "Duplicate" }).click();
+    await page.locator("dialog[open]").getByLabel("New start date").fill("2027-03-01");
+    await page.locator("dialog[open]").getByRole("button", { name: "Duplicate" }).click();
+    await page.waitForURL((u) => !u.pathname.endsWith(`/campaigns/${id}`));
     log("toast:", await toast(page));
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(500);
@@ -713,7 +711,7 @@ Object.assign(STEPS, {
 
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  const { page } = await login(browser);
+  const { page } = await open(browser);
   for (const s of steps) {
     log(`\n=== ${s} ===`);
     await STEPS[s](page, browser);

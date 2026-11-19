@@ -19,6 +19,8 @@ import { Empty, LoadError, Loading } from "../ui/data.tsx";
 import { PageHeader, Section } from "../ui/layout.tsx";
 
 const FILTERS = ["status", "campaign", "client", "location", "from", "to"] as const;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_DATE = "9999-12-31";
 
 export function EventsPage() {
   const [params, setParams] = useSearchParams();
@@ -32,7 +34,9 @@ export function EventsPage() {
     if (v) query.set(f, v);
   }
 
-  const setFilter = (key: (typeof FILTERS)[number], value: string) =>
+  const setFilter = (key: (typeof FILTERS)[number], value: string) => {
+    // Date inputs report partial values while typing; only complete dates filter.
+    if ((key === "from" || key === "to") && value && !ISO_DATE.test(value)) return;
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -42,6 +46,7 @@ export function EventsPage() {
       },
       { replace: true },
     );
+  };
 
   return (
     <>
@@ -95,8 +100,8 @@ export function EventsPage() {
             </Select>
           )}
         </Field>
-        <Field label="From">{(p) => <Input {...p} type="date" value={params.get("from") ?? ""} onChange={(e) => setFilter("from", e.target.value)} />}</Field>
-        <Field label="To">{(p) => <Input {...p} type="date" value={params.get("to") ?? ""} onChange={(e) => setFilter("to", e.target.value)} />}</Field>
+        <Field label="From">{(p) => <Input {...p} type="date" max={MAX_DATE} value={params.get("from") ?? ""} onChange={(e) => setFilter("from", e.target.value)} />}</Field>
+        <Field label="To">{(p) => <Input {...p} type="date" max={MAX_DATE} value={params.get("to") ?? ""} onChange={(e) => setFilter("to", e.target.value)} />}</Field>
         {query.size > 0 && (
           <Button variant="ghost" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
             Clear filters

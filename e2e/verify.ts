@@ -2,13 +2,11 @@ import { chromium } from "playwright-core";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const OUT = process.argv[2] ?? "verify";
-const HEADERS = { "X-Requested-With": "fieldwork" };
 
 const browser = await chromium.launch({ channel: "chrome" });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await ctx.newPage();
 page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
-await page.request.post(`${BASE}/api/login`, { data: { email: "demo@fieldwork.test", password: "fieldwork" }, headers: HEADERS });
 const get = async <T>(p: string) => (await (await page.request.get(`${BASE}/api${p}`)).json()) as T;
 const check = (label: string, ok: boolean, detail = "") => console.log(`${ok ? "PASS" : "FAIL"} ${label}${detail ? ` — ${detail}` : ""}`);
 

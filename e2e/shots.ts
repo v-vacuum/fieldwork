@@ -9,7 +9,6 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, c
 const page = await ctx.newPage();
 page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
 page.on("console", (m) => m.type() === "error" && console.log("CONSOLE", m.text()));
-await page.request.post(`${BASE}/api/login`, { data: { email: "demo@fieldwork.test", password: "fieldwork" }, headers: { "X-Requested-With": "fieldwork" } });
 for (const [i, p] of pages.entries()) {
   await page.goto(`${BASE}${p}`);
   await page.waitForLoadState("networkidle");

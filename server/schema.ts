@@ -1,21 +1,11 @@
+/** Idempotent schema, applied on every boot. Kept in code so serverless bundles carry it. */
+export const SCHEMA = `
 create table if not exists agency (
   id int primary key default 1 check (id = 1),
   name text not null,
   timezone text not null default 'America/Edmonton',
   reply_email text not null default '',
   logo_data_url text
-);
-
-create table if not exists users (
-  id serial primary key,
-  email text not null unique,
-  password_hash text not null
-);
-
-create table if not exists sessions (
-  token text primary key,
-  user_id int not null references users(id) on delete cascade,
-  expires_at timestamptz not null
 );
 
 create table if not exists clients (
@@ -130,3 +120,4 @@ create table if not exists emails (
   delivered_via text not null,
   sent_at timestamptz not null default now()
 );
+`;

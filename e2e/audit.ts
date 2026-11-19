@@ -40,7 +40,6 @@ async function ctxPage(width: number, scheme: "light" | "dark") {
   });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
-  await page.request.post(`${BASE}/api/login`, { data: { email: "demo@fieldwork.test", password: "fieldwork" } });
   return { browser, page };
 }
 

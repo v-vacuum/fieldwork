@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import pg from "pg";
+import { SCHEMA } from "./schema.ts";
 
 const NUMERIC_OID = 1700;
 const DATE_OID = 1082;
@@ -46,5 +46,5 @@ export async function tx<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<
 }
 
 export async function migrate() {
-  await pool.query(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
+  await pool.query(SCHEMA);
 }

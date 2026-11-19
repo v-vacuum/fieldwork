@@ -7,7 +7,6 @@ const active = (p: Page) => p.evaluate(() => { const a = document.activeElement 
 async function mk(w: number, opts: any = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, hasTouch: w < 800, ...opts });
   const page = await ctx.newPage();
-  await page.request.post(`${BASE}/api/login`, { data: { email: "demo@fieldwork.test", password: "fieldwork" } });
   return page;
 }
 
@@ -56,7 +55,6 @@ if (!process.env.SKIP1) {
   if (await p.locator(".grid-input").count()) {
   const first = p.locator(".grid-input").first();
   await first.focus();
-  const v0 = await first.inputValue();
   await p.keyboard.press("ArrowDown"); console.log("grid ArrowDown ->", await active(p));
   // go to last row in first grid, same column, press ArrowDown
   const col = await first.getAttribute("data-col");

@@ -18,9 +18,56 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
+      <DemoReset />
       <AgencyForm agency={q.data} />
       <Outbox />
     </>
+  );
+}
+
+function DemoReset() {
+  const toast = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const reset = useAction(() => api("/demo/reset", { method: "POST" }));
+  return (
+    <Section title="Demo workspace">
+      <p className="muted">
+        Everyone with the link shares this workspace and its fictional agency. Resetting puts back the original campaigns, events and
+        staff, and removes anything added since.
+      </p>
+      <div>
+        <Button onClick={() => setConfirming(true)}>Reset demo data</Button>
+      </div>
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title="Reset demo data?"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={reset.isPending}
+              onClick={() =>
+                reset.mutate(undefined, {
+                  onSuccess: () => {
+                    setConfirming(false);
+                    toast("Demo data reset.");
+                  },
+                })
+              }
+            >
+              {reset.isPending ? "Resetting…" : "Reset for everyone"}
+            </Button>
+          </>
+        }
+      >
+        <p>This replaces all campaigns, events, locations, staff and emails with the starting demo. It can’t be undone.</p>
+        <FormError error={reset.error} />
+      </Dialog>
+    </Section>
   );
 }
 

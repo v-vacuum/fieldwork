@@ -1,7 +1,6 @@
-import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Route, Routes, useLocation, useParams } from "react-router";
-import { ApiError, api, queryClient, useApi } from "./api.ts";
+import { useApi } from "./api.ts";
 import { AiPanel } from "./pages/AiPanel.tsx";
 import { CampaignPage } from "./pages/CampaignPage.tsx";
 import { CampaignsPage } from "./pages/CampaignsPage.tsx";
@@ -9,7 +8,6 @@ import { ComparePage } from "./pages/ComparePage.tsx";
 import { EventPanel } from "./pages/EventPanel.tsx";
 import { EventsPage } from "./pages/EventsPage.tsx";
 import { LocationPage, LocationsPage } from "./pages/LocationsPage.tsx";
-import { LoginPage } from "./pages/LoginPage.tsx";
 import { NewCampaignPage } from "./pages/NewCampaignPage.tsx";
 import { OverviewPage } from "./pages/OverviewPage.tsx";
 import { RespondPage } from "./pages/RespondPage.tsx";
@@ -19,7 +17,7 @@ import { THEMES, THEME_LABEL, type Theme, useTheme } from "./theme.ts";
 import { Button, Field, Select } from "./ui/controls.tsx";
 import { Loading } from "./ui/data.tsx";
 
-type Me = { email: string; agency: { name: string; logo_data_url: string | null } };
+type Agency = { name: string; logo_data_url: string | null };
 
 const NAV = [
   { to: "/", label: "Overview", end: true },
@@ -38,15 +36,14 @@ export function App() {
       </Routes>
     );
   }
-  return <AuthedApp />;
+  return <Workspace />;
 }
 
-function AuthedApp() {
-  const me = useApi<Me>("/me");
-  if (me.isPending) return <Loading />;
-  if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />;
-  if (!me.data) return <p role="alert">Couldn't reach the server. Refresh to try again.</p>;
-  return <Shell me={me.data} />;
+function Workspace() {
+  const agency = useApi<Agency>("/agency");
+  if (agency.isPending) return <Loading />;
+  if (!agency.data) return <p role="alert">Couldn't reach the server. Refresh to try again.</p>;
+  return <Shell agency={agency.data} />;
 }
 
 function ThemePicker() {
@@ -74,16 +71,12 @@ function CampaignRoute() {
   return <CampaignPage key={id} />;
 }
 
-function Shell({ me }: { me: Me }) {
+function Shell({ agency }: { agency: Agency }) {
   const [navOpen, setNavOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const location = useLocation();
   const navRef = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const logout = useMutation({
-    mutationFn: () => api("/logout", { method: "POST" }),
-    onSuccess: () => queryClient.clear(),
-  });
 
   useEffect(() => setNavOpen(false), [location.pathname]);
 
@@ -105,14 +98,14 @@ function Shell({ me }: { me: Me }) {
         Skip to content
       </a>
       <header className="mobile-bar">
-        <span className="bold">{me.agency.name}</span>
+        <span className="bold">{agency.name}</span>
         <Button ref={menuButton} variant="ghost" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen((o) => !o)}>
           Menu
         </Button>
       </header>
       {navOpen && <button type="button" className="nav-scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setNavOpen(false)} />}
       <nav ref={navRef} id="sidebar" className="sidebar" data-open={navOpen} aria-label="Main">
-        <div className="sidebar-brand">{me.agency.name}</div>
+        <div className="sidebar-brand">{agency.name}</div>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">
             {n.label}
@@ -126,10 +119,6 @@ function Shell({ me }: { me: Me }) {
             Settings
           </NavLink>
           <ThemePicker />
-          <button type="button" className="nav-link button-reset" onClick={() => logout.mutate(undefined)}>
-            Sign out
-          </button>
-          <span className="small muted nav-meta">{me.email}</span>
         </div>
       </nav>
       <main id="main" className="main" tabIndex={-1}>
