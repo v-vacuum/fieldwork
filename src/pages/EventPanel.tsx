@@ -14,8 +14,7 @@ import {
   ratio,
 } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
-import { HeadlineValue } from "../components.tsx";
-import { dayYear, money, num, stamp, timeRange } from "../format.ts";
+import { dayYear, money, num, pct, stamp, timeRange, unitMoney } from "../format.ts";
 import { Button, Field, FormError, Input, Select, Textarea } from "../ui/controls.tsx";
 import { EventStatusBadge, LoadError, Loading, Meter } from "../ui/data.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
@@ -186,12 +185,18 @@ function CostSection({ event: e }: { event: EventDetail }) {
         <dd className={m.overBudget ? "bold" : undefined}>
           {money(m.cost)} of {money(e.cost_budget)} budget{m.overBudget ? " — over budget" : ""}
         </dd>
+        <dt>Budget used</dt>
+        <dd>{pct(m.budgetUtilization)}</dd>
+        <dt>Labour share</dt>
+        <dd>{pct(m.labourPct)}</dd>
         {e.status === "complete" && (
           <>
-            <dt>Headline KPI</dt>
-            <dd>
-              <HeadlineValue goal={e.primary_goal} value={m.headline} />
-            </dd>
+            <dt>Cost per interaction</dt>
+            <dd>{unitMoney(m.costPerInteraction)}</dd>
+            <dt>Cost per sample</dt>
+            <dd>{unitMoney(m.costPerSample)}</dd>
+            <dt>Cost per lead</dt>
+            <dd>{unitMoney(m.costPerLead)}</dd>
           </>
         )}
       </dl>

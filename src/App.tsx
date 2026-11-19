@@ -15,7 +15,8 @@ import { OverviewPage } from "./pages/OverviewPage.tsx";
 import { RespondPage } from "./pages/RespondPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { StaffPage } from "./pages/StaffPage.tsx";
-import { Button } from "./ui/controls.tsx";
+import { THEMES, THEME_LABEL, type Theme, useTheme } from "./theme.ts";
+import { Button, Field, Select } from "./ui/controls.tsx";
 import { Loading } from "./ui/data.tsx";
 
 type Me = { email: string; agency: { name: string; logo_data_url: string | null } };
@@ -46,6 +47,25 @@ function AuthedApp() {
   if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />;
   if (!me.data) return <p role="alert">Couldn't reach the server. Refresh to try again.</p>;
   return <Shell me={me.data} />;
+}
+
+function ThemePicker() {
+  const [theme, setTheme] = useTheme();
+  return (
+    <div className="nav-meta">
+      <Field label="Appearance">
+        {(p) => (
+          <Select {...p} value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+            {THEMES.map((t) => (
+              <option key={t} value={t}>
+                {THEME_LABEL[t]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+    </div>
+  );
 }
 
 /** Campaign pages keep selection and dialog state, so each campaign gets a fresh instance. */
@@ -105,6 +125,7 @@ function Shell({ me }: { me: Me }) {
           <NavLink to="/settings" className="nav-link">
             Settings
           </NavLink>
+          <ThemePicker />
           <button type="button" className="nav-link button-reset" onClick={() => logout.mutate(undefined)}>
             Sign out
           </button>

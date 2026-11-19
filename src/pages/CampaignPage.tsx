@@ -11,6 +11,7 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { PageHeader, Section, Tabs, useTab } from "../ui/layout.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { BudgetTab, InventoryTab, PerformanceTab } from "./CampaignTabs.tsx";
+import { CampaignWorkflow, campaignSteps } from "./CampaignWorkflow.tsx";
 import { AddEventDialog, ImportDialog } from "./EventDialogs.tsx";
 import { CampaignFields, campaignToForm, toPayload } from "./NewCampaignPage.tsx";
 import { ReportView } from "./ReportView.tsx";
@@ -83,6 +84,7 @@ export function CampaignPage() {
           hint={`Planned ${pct(ratio(c.client_pays - c.cost_budget, c.client_pays))} at full budget`}
         />
       </Stats>
+      <CampaignWorkflow steps={campaignSteps(c, { openImport: () => setParam("add", "import"), openBooking: () => setDialog("book") })} />
       </div>
 
       <Tabs tabs={TABS} labels={TAB_LABEL} current={tab} />

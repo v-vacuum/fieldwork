@@ -34,8 +34,21 @@
   color-scheme: light;
 }
 
+/* Light is the default. Dark applies when chosen, or when "Match system" meets a dark OS. */
+:root[data-theme="dark"] {
+  --bg: #141414;
+  --surface: #1e1e1e;
+  --border: #2f2f2f;
+  --border-strong: #6e6e6e;
+  --fill: #ececec;
+  --text: #ececec;
+  --text-muted: #9a9a9a;
+  --text-inverse: #141414;
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root[data-theme="system"] {
     --bg: #141414;
     --surface: #1e1e1e;
     --border: #2f2f2f;
@@ -920,6 +933,54 @@ textarea.control {
 
 .table-sticky th:first-child {
   background: var(--surface);
+}
+
+.workflow {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--border);
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-top: 3px solid transparent;
+  background: var(--bg);
+}
+
+.step[data-state="current"] {
+  border-top-color: var(--fill);
+}
+
+.step[data-state="upcoming"] .bold {
+  color: var(--text-muted);
+}
+
+.workflow-next {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.intro-steps {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .nowrap {

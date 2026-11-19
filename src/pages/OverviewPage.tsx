@@ -1,11 +1,12 @@
 import { Link } from "react-router";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { Overview } from "../../shared/api.ts";
+import { useState } from "react";
+import type { CampaignSummary, Overview } from "../../shared/api.ts";
 import { ATTENTION_LABEL, type AttentionItem, type AttentionKind } from "../../shared/domain.ts";
 import { useApi } from "../api.ts";
 import { CampaignTable } from "../components.tsx";
 import { money, pct } from "../format.ts";
-import { ButtonLink } from "../ui/controls.tsx";
+import { Button, ButtonLink } from "../ui/controls.tsx";
 import { Badge, Empty, LoadError, Loading, Stat, Stats } from "../ui/data.tsx";
 import { PageHeader, Section } from "../ui/layout.tsx";
 
@@ -30,12 +31,14 @@ export function OverviewPage() {
     <>
       <PageHeader
         title="Overview"
+        meta="Everything across your agency that needs a decision, and how each campaign is doing."
         actions={
           <ButtonLink to="/campaigns/new" variant="primary">
             New campaign
           </ButtonLink>
         }
       />
+      <HowItWorks demoCampaign={o.campaigns.find((c) => c.status === "active" && c.metrics.liveEvents > 0)} />
       <Stats>
         <Stat label="Active campaigns" value={o.kpis.activeCampaigns} />
         <Stat label="Events in the next 7 days" value={o.kpis.eventsThisWeek} />
@@ -59,6 +62,72 @@ export function OverviewPage() {
         )}
       </Section>
     </>
+  );
+}
+
+const INTRO_KEY = "fieldwork-intro-hidden";
+
+function readHidden() {
+  try {
+    return localStorage.getItem(INTRO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** First-visit orientation: what the product does and where to start. */
+function HowItWorks({ demoCampaign }: { demoCampaign?: CampaignSummary }) {
+  const [hidden, setHidden] = useState(readHidden);
+  if (hidden) return null;
+  const hide = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(INTRO_KEY, "1");
+    } catch {
+      // Hidden for this visit only.
+    }
+  };
+  return (
+    <section className="box stack-sm" aria-labelledby="intro-title">
+      <div className="spread">
+        <h2 id="intro-title">How Fieldwork works</h2>
+        <Button variant="ghost" onClick={hide}>
+          Hide
+        </Button>
+      </div>
+      <p className="muted">
+        Each campaign moves through five steps. Every number is entered once on an event and adds up to the campaign, client and agency.
+      </p>
+      <ol className="intro-steps">
+        <li>
+          <span className="bold">Add events</span> — create a campaign and import its events from a CSV.
+        </li>
+        <li>
+          <span className="bold">Book locations</span> — send booking requests; store contacts confirm or decline from the email.
+        </li>
+        <li>
+          <span className="bold">Staff events</span> — assign brand ambassadors; their hours become labour cost.
+        </li>
+        <li>
+          <span className="bold">Close out</span> — after each event, enter hours, expenses, inventory left and results in one grid.
+        </li>
+        <li>
+          <span className="bold">Report</span> — share a client report and see the agency’s margin.
+        </li>
+      </ol>
+      <p className="muted">
+        This workspace holds a demo agency, Northfield Activations, partway through several campaigns. Open one to see the steps in action,
+        or start your own.
+      </p>
+      <div className="row">
+        {demoCampaign && (
+          <ButtonLink to={`/campaigns/${demoCampaign.id}`} variant="primary">
+            Open the demo campaign ({demoCampaign.name})
+          </ButtonLink>
+        )}
+        <ButtonLink to="/campaigns/new">Start a new campaign</ButtonLink>
+      </div>
+    </section>
   );
 }
 
