@@ -6,8 +6,6 @@ import { agencyToday, refreshStatuses } from "./metrics.ts";
 export const DEMO_EMAIL = "demo@fieldwork.test";
 export const DEMO_PASSWORD = "fieldwork";
 
-delete process.env.RESEND_API_KEY;
-
 let state = 42;
 const rand = () => {
   state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
@@ -53,7 +51,18 @@ const STAFF = [
   ["Quinn Patel", 22],
 ] as const;
 
-async function main() {
+/** Replaces all data with the demo agency. Emails are only logged, never delivered. */
+export async function seed() {
+  const resendKey = process.env.RESEND_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  try {
+    await seedData();
+  } finally {
+    if (resendKey) process.env.RESEND_API_KEY = resendKey;
+  }
+}
+
+async function seedData() {
   await migrate();
   await query(
     "truncate emails, results, expenses, inventory_records, inventory_items, assignments, staff, events, locations, campaigns, clients, sessions, users, agency restart identity cascade",
@@ -320,7 +329,9 @@ async function main() {
 
   await refreshStatuses();
   console.log(`Seeded. Sign in with ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
-  await pool.end();
 }
 
-await main();
+if (process.argv[1]?.endsWith("seed.ts")) {
+  await seed();
+  await pool.end();
+}

@@ -8,6 +8,7 @@ import { migrate, one } from "./db.ts";
 import { sendDueReminders } from "./email.ts";
 import { errorHandler, HttpError, parse } from "./http.ts";
 import { refreshStatuses } from "./metrics.ts";
+import { seed } from "./seed.ts";
 import { ai } from "./routes/ai.ts";
 import { campaigns } from "./routes/campaigns.ts";
 import { directory } from "./routes/directory.ts";
@@ -19,6 +20,7 @@ const isProd = process.env.NODE_ENV === "production";
 const root = path.resolve(import.meta.dirname, "..");
 
 await migrate();
+if (!(await one("select 1 from agency where id = 1"))) await seed();
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
