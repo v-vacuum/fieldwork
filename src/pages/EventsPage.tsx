@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { CampaignSummary, Client, CloseOutRow, EventSummary, Location } from "../../shared/api.ts";
 import {
@@ -266,6 +266,7 @@ function GridRow({
 }) {
   const [d, setD] = useState(() => toDraft(row));
   const [error, setError] = useState<string | null>(null);
+  const moveFocusAfterSave = useRef(false);
   const openEvent = useOpenEvent();
   const save = useAction(() =>
     api(`/events/${row.id}/close-out`, {
@@ -303,16 +304,20 @@ function GridRow({
     setError(null);
     save.mutate(undefined, {
       onSuccess: () => {
+        moveFocusAfterSave.current = true;
         onSaved();
-        // Wait a frame so the row has re-rendered as saved before moving focus.
-        requestAnimationFrame(() => {
-          const next = document.querySelector<HTMLInputElement>(`#${gridId} input[data-row="${index + 1}"]:not(:disabled)`);
-          if (next) next.focus();
-          else document.getElementById(`saved-${row.id}`)?.focus();
-        });
       },
     });
   };
+
+  // Runs after the row has rendered as saved (its inputs disabled), so focus can't be lost to the page.
+  useEffect(() => {
+    if (!saved || !moveFocusAfterSave.current) return;
+    moveFocusAfterSave.current = false;
+    const next = document.querySelector<HTMLInputElement>(`#${gridId} input[data-row="${index + 1}"]:not(:disabled)`);
+    if (next) next.focus();
+    else document.getElementById(`saved-${row.id}`)?.focus();
+  }, [saved, gridId, index, row.id]);
 
   // Text inputs with a numeric keyboard: native number inputs change values on arrow keys and scroll.
   const cell = (
