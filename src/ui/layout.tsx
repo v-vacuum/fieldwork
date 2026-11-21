@@ -1,20 +1,31 @@
 import type { ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, type LinkProps } from "react-router";
+import { BackIcon } from "./icons.tsx";
+import { useLiveSearchParams } from "./searchParams.ts";
 
 export function PageHeader({
   title,
   eyebrow,
+  back,
   meta,
   actions,
 }: {
   title: ReactNode;
   eyebrow?: ReactNode;
+  /** The page one level up. Renders as a back button above the title. */
+  back?: { to: LinkProps["to"]; label: string };
   meta?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <header className="page-header">
       <div className="page-header-text">
+        {back && (
+          <Link to={back.to} className="back-link no-print">
+            <BackIcon aria-hidden="true" />
+            {back.label}
+          </Link>
+        )}
         {eyebrow && <span className="small muted">{eyebrow}</span>}
         <h1>{title}</h1>
         {meta && <div className="row muted">{meta}</div>}
@@ -49,7 +60,7 @@ export function Section({
 
 /** Tabs backed by a search param so each tab is linkable and survives reloads. */
 export function useTab<T extends string>(tabs: readonly T[], param = "tab"): T {
-  const [params] = useSearchParams();
+  const [params] = useLiveSearchParams();
   const value = params.get(param) as T | null;
   return value && tabs.includes(value) ? value : tabs[0];
 }
@@ -65,7 +76,7 @@ export function Tabs<T extends string>({
   current: T;
   param?: string;
 }) {
-  const [params] = useSearchParams();
+  const [params] = useLiveSearchParams();
   return (
     <nav className="tabs no-print" aria-label="Sections">
       {tabs.map((t) => {

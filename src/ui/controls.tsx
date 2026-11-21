@@ -1,14 +1,20 @@
 import { type ComponentProps, type ReactNode, useId } from "react";
 import { Link, type LinkProps } from "react-router";
+import { cx } from "./cx.ts";
 
 type Variant = "primary" | "secondary" | "ghost";
 
-export function Button({ variant = "secondary", type = "button", ...props }: ComponentProps<"button"> & { variant?: Variant }) {
-  return <button type={type} className="button" data-variant={variant} {...props} />;
+export function Button({ variant = "secondary", type = "button", className, ...props }: ComponentProps<"button"> & { variant?: Variant }) {
+  return <button type={type} className={cx("button", className)} data-variant={variant} {...props} />;
 }
 
-export function ButtonLink({ variant = "secondary", ...props }: LinkProps & { variant?: Variant }) {
-  return <Link className="button" data-variant={variant} {...props} />;
+export function ButtonLink({ variant = "secondary", className, ...props }: LinkProps & { variant?: Variant }) {
+  return <Link className={cx("button", className)} data-variant={variant} {...props} />;
+}
+
+/** A square button showing only an icon. The label is its accessible name and hover text. */
+export function IconButton({ label, className, ...props }: Omit<ComponentProps<typeof Button>, "aria-label" | "title"> & { label: string }) {
+  return <Button variant="ghost" className={cx("icon-button", className)} aria-label={label} title={label} {...props} />;
 }
 
 /**
@@ -48,9 +54,8 @@ export function Field({
   );
 }
 
-export const Input = (props: ComponentProps<"input">) => <input className="control" {...props} />;
-export const Select = (props: ComponentProps<"select">) => <select className="control" {...props} />;
-export const Textarea = (props: ComponentProps<"textarea">) => <textarea className="control" {...props} />;
+export const Input = ({ className, ...props }: ComponentProps<"input">) => <input className={cx("control", className)} {...props} />;
+export const Textarea = ({ className, ...props }: ComponentProps<"textarea">) => <textarea className={cx("control", className)} {...props} />;
 
 export function Checkbox({ label, ...props }: Omit<ComponentProps<"input">, "type"> & { label: ReactNode }) {
   return (

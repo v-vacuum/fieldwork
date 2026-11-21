@@ -1,0 +1,1072 @@
+/* Styles for the shared controls in src/ui. Every colour, size and shadow comes from a token in styles.css. */
+
+.lucide {
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  stroke-width: var(--icon-stroke);
+}
+
+/* Tones: any element with data-tone exposes its colours as --tone-*. */
+
+[data-tone="neutral"] {
+  --tone-bg: var(--tone-neutral-bg);
+  --tone-text: var(--tone-neutral-text);
+  --tone-border: var(--tone-neutral-border);
+  --tone-solid: var(--tone-neutral-solid);
+}
+
+[data-tone="outline"] {
+  --tone-bg: transparent;
+  --tone-text: var(--tone-neutral-text);
+  --tone-border: var(--border-strong);
+  --tone-solid: var(--tone-neutral-solid);
+}
+
+[data-tone="blue"] {
+  --tone-bg: var(--tone-blue-bg);
+  --tone-text: var(--tone-blue-text);
+  --tone-border: var(--tone-blue-border);
+  --tone-solid: var(--tone-blue-solid);
+}
+
+[data-tone="teal"] {
+  --tone-bg: var(--tone-teal-bg);
+  --tone-text: var(--tone-teal-text);
+  --tone-border: var(--tone-teal-border);
+  --tone-solid: var(--tone-teal-solid);
+}
+
+[data-tone="green"] {
+  --tone-bg: var(--tone-green-bg);
+  --tone-text: var(--tone-green-text);
+  --tone-border: var(--tone-green-border);
+  --tone-solid: var(--tone-green-solid);
+}
+
+[data-tone="amber"] {
+  --tone-bg: var(--tone-amber-bg);
+  --tone-text: var(--tone-amber-text);
+  --tone-border: var(--tone-amber-border);
+  --tone-solid: var(--tone-amber-solid);
+}
+
+[data-tone="orange"] {
+  --tone-bg: var(--tone-orange-bg);
+  --tone-text: var(--tone-orange-text);
+  --tone-border: var(--tone-orange-border);
+  --tone-solid: var(--tone-orange-solid);
+}
+
+[data-tone="red"] {
+  --tone-bg: var(--tone-red-bg);
+  --tone-text: var(--tone-red-text);
+  --tone-border: var(--tone-red-border);
+  --tone-solid: var(--tone-red-solid);
+}
+
+[data-tone="violet"] {
+  --tone-bg: var(--tone-violet-bg);
+  --tone-text: var(--tone-violet-text);
+  --tone-border: var(--tone-violet-border);
+  --tone-solid: var(--tone-violet-solid);
+}
+
+.tone-text {
+  color: var(--tone-text);
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone-solid, var(--text-muted));
+}
+
+.dot[data-tone="outline"] {
+  border: 1px solid var(--tone-solid);
+  background: none;
+}
+
+.icon-button {
+  width: var(--control);
+  padding: 0;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  min-height: var(--control);
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.back-link:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Controls with something inside their edges */
+
+.control-group {
+  position: relative;
+  min-width: 0;
+}
+
+.control-group > .control {
+  padding-right: 36px;
+}
+
+.control-adornment {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: calc(var(--control) - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius) - 1px);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.control-adornment:hover {
+  color: var(--text);
+}
+
+.control-adornment:focus-visible {
+  outline-offset: -2px;
+}
+
+.control-adornment:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.control-lead {
+  position: absolute;
+  top: calc((var(--control) - var(--icon)) / 2);
+  left: var(--space-2);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.control-kbd {
+  position: absolute;
+  top: calc((var(--control) - 18px) / 2);
+  right: var(--space-2);
+  min-width: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--size-sm);
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .control-kbd {
+    display: none;
+  }
+}
+
+.control-error {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.search-input > .control {
+  padding-left: 32px;
+}
+
+/* Select triggers */
+
+.select-root {
+  position: relative;
+  min-width: 120px;
+}
+
+/* The hidden form input sits behind the trigger, so the browser's validation message points at it. */
+.select-root > input {
+  position: absolute !important;
+  inset: auto 0 0 !important;
+  width: 100% !important;
+  pointer-events: none;
+}
+
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.select-trigger:hover,
+.select-trigger[data-popup-open] {
+  background: var(--hover);
+}
+
+.select-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.select-trigger > .lucide {
+  color: var(--text-muted);
+}
+
+.select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-value[data-placeholder] {
+  color: var(--text-muted);
+}
+
+/* Popups */
+
+.popup-positioner {
+  z-index: 20;
+}
+
+.popup {
+  max-width: var(--available-width);
+  max-height: var(--available-height);
+  border-radius: var(--radius-popup);
+  background: var(--popup);
+  box-shadow: var(--shadow-popup);
+  color: var(--text);
+  font-size: var(--size-md);
+  transform-origin: var(--transform-origin);
+}
+
+.popup:focus-visible {
+  outline: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .popup {
+    transition:
+      opacity 100ms var(--ease-out),
+      scale 100ms var(--ease-out);
+  }
+
+  .popup[data-starting-style] {
+    opacity: 0;
+    scale: 0.98;
+  }
+
+  .popup[data-ending-style] {
+    opacity: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .popup {
+    border: 1px solid;
+  }
+}
+
+.popup-body {
+  padding: var(--space-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.popup-list {
+  min-width: max(var(--anchor-width), 140px);
+  max-height: min(320px, var(--available-height));
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.popup-combobox {
+  display: flex;
+  flex-direction: column;
+  width: max(var(--anchor-width), 260px);
+  max-height: min(360px, var(--available-height));
+}
+
+.popup-foot {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-3) calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.popup-separator {
+  height: 1px;
+  margin: var(--space-1) calc(-1 * var(--space-1));
+  background: var(--border);
+}
+
+.popup-search {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.popup-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.popup-search-input:focus-visible {
+  outline: 0;
+}
+
+.popup-search:has(:focus-visible) > .lucide {
+  color: var(--text);
+}
+
+.popup-search-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.popup-empty:not(:empty) {
+  padding: var(--space-4) var(--space-3);
+  color: var(--text-muted);
+}
+
+.combobox-list {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.combobox-list[data-empty] {
+  padding: 0;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  outline: 0;
+}
+
+.option > .lucide,
+.option-content > .lucide {
+  color: var(--text-muted);
+}
+
+.option[data-highlighted] {
+  background: var(--hover);
+}
+
+.option[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.option[data-danger],
+.option[data-danger] > .lucide {
+  color: var(--tone-red-text);
+}
+
+.option[data-divided] {
+  margin-top: 9px;
+}
+
+.option[data-divided]::before {
+  content: "";
+  position: absolute;
+  inset: -5px calc(-1 * var(--space-1)) auto;
+  height: 1px;
+  background: var(--border);
+}
+
+.option-list {
+  padding: var(--space-1);
+}
+
+.option-list > .option:hover {
+  background: var(--hover);
+}
+
+.option:has(> input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.option-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.option-detail {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
+.option-check {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+}
+
+/* Keeps the space so labels don't shift as rows are checked. */
+.option-content:not(:has(+ .option-check))::after {
+  content: "";
+  flex: none;
+  width: var(--icon);
+}
+
+/* Calendar */
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--space-2);
+}
+
+.calendar-nav {
+  display: flex;
+}
+
+.calendar-grid {
+  align-self: center;
+  border-collapse: separate;
+  border-spacing: 0 2px;
+}
+
+.calendar-grid th {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--size-sm);
+  font-weight: var(--weight);
+  text-align: center;
+}
+
+.calendar-grid td {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.calendar-day {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calendar-day:hover {
+  background: var(--hover);
+}
+
+.calendar-day:focus-visible {
+  outline-offset: -2px;
+}
+
+.calendar-day[aria-current="date"] {
+  font-weight: var(--weight-bold);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.calendar-day[aria-disabled="true"] {
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.calendar-grid td[data-range] {
+  background: var(--hover);
+}
+
+.calendar-grid td[data-range="start"] {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.calendar-grid td[data-range="end"] {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.calendar-grid td[data-range="only"] {
+  border-radius: var(--radius);
+}
+
+.calendar-grid td:is([data-range="start"], [data-range="end"], [data-range="only"]) > .calendar-day {
+  background: var(--fill);
+  color: var(--text-inverse);
+}
+
+.calendar-grid td:is([data-range="start"], [data-range="end"], [data-range="only"]) > .calendar-day:focus-visible {
+  outline: 2px solid var(--text-inverse);
+  outline-offset: -4px;
+}
+
+.range-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.popup-body > .range-panel {
+  width: 288px;
+}
+
+.range-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.chip {
+  min-height: var(--control);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--hover);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--text-inverse);
+}
+
+.range-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  line-height: var(--control);
+}
+
+.range-inputs > * {
+  line-height: 1.45;
+}
+
+.range-inputs > span {
+  line-height: var(--control);
+}
+
+.range-inputs .control-group > .control {
+  padding-right: var(--space-2);
+}
+
+/* Slider */
+
+.range-slider {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.slider-control {
+  display: flex;
+  align-items: center;
+  height: var(--control);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.slider-track {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.slider-fill {
+  border-radius: var(--radius);
+  background: var(--fill);
+}
+
+.slider-thumb {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--fill);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.slider-thumb::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+
+.slider-thumb:has(:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.number-entry {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-muted);
+}
+
+.number-entry:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.number-entry input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.number-entry input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.number-entry input:focus {
+  outline: 0;
+}
+
+/* Filter bar */
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control);
+}
+
+.filter-search {
+  flex: 0 1 clamp(180px, 18vw, 260px);
+}
+
+.filter-button {
+  flex: none;
+  min-width: 36px;
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+}
+
+.filter-button[data-active],
+.filter-button[data-popup-open] {
+  background: var(--hover);
+}
+
+.filter-badge {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius);
+  background: var(--fill);
+  color: var(--text-inverse);
+  font-size: var(--size-sm);
+  line-height: 16px;
+  text-align: center;
+}
+
+.filter-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--control);
+}
+
+.filter-count {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.filter-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.filter-tags {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.tag {
+  flex: none;
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--size-sm);
+}
+
+.tag-label,
+.tag-remove,
+.tag-more {
+  border: 0;
+  border-radius: calc(var(--radius) - 1px);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tag-label {
+  min-width: 0;
+  max-width: 240px;
+  padding: 0 0 0 var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-value {
+  font-weight: var(--weight-bold);
+}
+
+.tag-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.tag-remove > .lucide {
+  width: 14px;
+  height: 14px;
+}
+
+.tag-label:hover,
+.tag-remove:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.tag-label:focus-visible,
+.tag-remove:focus-visible {
+  outline-offset: -2px;
+}
+
+.tag-more {
+  align-items: center;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--size-sm);
+}
+
+.filter-menu {
+  overflow: hidden;
+}
+
+.filter-menu-body {
+  display: grid;
+  grid-template-columns: 176px 320px;
+  min-height: 320px;
+  max-height: inherit;
+}
+
+.filter-menu-list {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.filter-menu-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-menu-tab:hover,
+.filter-menu-tab[data-active] {
+  background: var(--hover);
+}
+
+.filter-menu-tab[data-active] {
+  font-weight: var(--weight-bold);
+}
+
+.filter-menu-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.filter-menu-value {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--size-sm);
+  font-weight: var(--weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-menu-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: min(460px, var(--available-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.filter-menu-panel[hidden] {
+  display: none;
+}
+
+.filter-menu-panel:focus-visible {
+  outline-offset: -2px;
+}
+
+.filter-menu-panel > :is(.range-panel, .range-slider) {
+  padding: var(--space-3);
+}
+
+.filter-menu-panel .option {
+  padding-right: var(--space-1);
+}
+
+/* Floats over the page, so checking rows never moves them. */
+.selection-bar {
+  position: fixed;
+  bottom: var(--space-5);
+  left: calc((100vw + var(--sidebar)) / 2);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100vw - var(--sidebar) - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-popup);
+  background: var(--popup);
+  box-shadow: var(--shadow-popup);
+  translate: -50%;
+}
+
+.selection-count {
+  white-space: nowrap;
+}
+
+/* Leaves room to scroll the last rows clear of the bar. */
+.main:has(.selection-bar) {
+  padding-bottom: 96px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .selection-bar {
+    transition:
+      opacity 150ms var(--ease-out),
+      translate 150ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: -50% 8px;
+    }
+  }
+}
+
+/* A row of exclusive choices drawn as one control */
+
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--border);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--control);
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segment:hover {
+  color: var(--text);
+}
+
+.segment[data-pressed] {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-raised);
+}
+
+@media (max-width: 760px) {
+  .popup-search-input,
+  .number-entry input {
+    font-size: var(--size-lg);
+  }
+
+  .filter-bar {
+    flex-wrap: wrap;
+    height: auto;
+  }
+
+  .filter-search {
+    flex: 1 1 0;
+  }
+
+  /* The tags get their own line, always there, so setting a filter still moves nothing. */
+  .filter-state {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .filter-menu-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    width: min(360px, var(--available-width));
+  }
+
+  .filter-menu-list {
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+
+  .filter-menu-tab {
+    flex: none;
+  }
+
+  .filter-menu-value {
+    display: none;
+  }
+
+  .filter-menu-tab:has(.filter-menu-value) .option-label::after {
+    content: " •";
+  }
+
+  .selection-noun,
+  .selection-bar .row .lucide {
+    display: none;
+  }
+
+  .selection-bar {
+    left: 50%;
+    gap: var(--space-2);
+    bottom: var(--space-4);
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+  }
+}
+
+@media (pointer: coarse) {
+  .option {
+    min-height: 40px;
+  }
+}

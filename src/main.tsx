@@ -1,3 +1,6 @@
+/* Base styles load before any page, so a page's own stylesheet wins at equal specificity. */
+import "./styles.css";
+import "./ui/ui.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -6,7 +9,6 @@ import { App } from "./App.tsx";
 import { queryClient } from "./api.ts";
 import { applyTheme, savedTheme } from "./theme.ts";
 import { ToastProvider } from "./ui/Toast.tsx";
-import "./styles.css";
 
 applyTheme(savedTheme());
 
