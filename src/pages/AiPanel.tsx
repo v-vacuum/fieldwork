@@ -8,7 +8,7 @@ type Message = { role: "user" | "assistant"; content: string };
 
 const SUGGESTIONS = [
   "Which campaign has the lowest margin, and why?",
-  "Which locations have the best cost per sample?",
+  "Which stores have the best cost per sample?",
   "What needs my attention this week?",
   "Who is working the most upcoming shifts?",
 ];

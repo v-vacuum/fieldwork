@@ -1,14 +1,18 @@
 import { useState } from "react";
 import type { Agency, EmailRecord } from "../../shared/api.ts";
+import { dateIn } from "../../shared/dates.ts";
 import { api, useAction, useApi } from "../api.ts";
 import { stamp } from "../format.ts";
-import { Button, Field, FormError, Input, Select } from "../ui/controls.tsx";
+import { Button, Field, FormError, Input } from "../ui/controls.tsx";
 import { type Column, LoadError, Loading, Table } from "../ui/data.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
+import { type FilterDef, useFilters } from "../ui/filters.ts";
 import { PageHeader, Section } from "../ui/layout.tsx";
+import { Combobox } from "../ui/Select.tsx";
 import { useToast } from "../ui/Toast.tsx";
 
-const TIMEZONES = Intl.supportedValuesOf("timeZone");
+const TIMEZONE_OPTIONS = Intl.supportedValuesOf("timeZone").map((tz) => ({ value: tz, label: tz.replaceAll("_", " ") }));
 const MAX_LOGO_BYTES = 200_000;
 
 export function SettingsPage() {
@@ -31,10 +35,6 @@ function DemoReset() {
   const reset = useAction(() => api("/demo/reset", { method: "POST" }));
   return (
     <Section title="Demo workspace">
-      <p className="muted">
-        Everyone with the link shares this workspace and its fictional agency. Resetting puts back the original campaigns, events and
-        staff, and removes anything added since.
-      </p>
       <div>
         <Button onClick={() => setConfirming(true)}>Reset demo data</Button>
       </div>
@@ -64,7 +64,7 @@ function DemoReset() {
           </>
         }
       >
-        <p>This replaces all campaigns, events, locations, staff and emails with the starting demo. It can’t be undone.</p>
+        <p>This replaces all campaigns, events, stores, staff and emails with the starting demo, for everyone with the link. It can’t be undone.</p>
         <FormError error={reset.error} />
       </Dialog>
     </Section>
@@ -98,24 +98,25 @@ function AgencyForm({ agency }: { agency: Agency }) {
           save.mutate(undefined, { onSuccess: () => toast("Settings saved.") });
         }}
       >
-        <Field label="Agency name" hint="Shown in booking emails and reports">
+        <Field label="Agency name">
           {(p) => <Input {...p} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
         </Field>
-        <Field label="Time zone" hint="Event dates, times and reminders use this zone">
+        <Field label="Time zone">
           {(p) => (
-            <Select {...p} value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })}>
-              {TIMEZONES.map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
-                </option>
-              ))}
-            </Select>
+            <Combobox
+              {...p}
+              required
+              searchLabel="Search time zones"
+              options={TIMEZONE_OPTIONS}
+              value={form.timezone}
+              onChange={(timezone) => setForm({ ...form, timezone })}
+            />
           )}
         </Field>
-        <Field label="Reply email" hint="Shown to location contacts in booking emails">
+        <Field label="Reply email" hint="Store contacts reply here">
           {(p) => <Input {...p} type="email" value={form.reply_email} onChange={(e) => setForm({ ...form, reply_email: e.target.value })} />}
         </Field>
-        <Field label="Logo" hint="Appears on client reports. PNG, JPG or SVG under 200 KB." error={logoError}>
+        <Field label="Logo" hint="PNG, JPG or SVG under 200 KB" error={logoError}>
           {(p) => <Input {...p} type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(e) => onLogo(e.target.files?.[0])} />}
         </Field>
         {form.logo_data_url && (
@@ -143,50 +144,35 @@ const EMAIL_KIND_LABEL: Record<string, string> = {
   cancellation: "Cancellations",
 };
 
+const DELIVERED_VIA_LABEL: Record<string, string> = { outbox: "Not sent (demo)", resend: "Delivered" };
+const deliveryLabel = (via: string) => DELIVERED_VIA_LABEL[via] ?? via;
+
+const EMAIL_FILTERS: FilterDef<EmailRecord>[] = [
+  {
+    kind: "multi",
+    key: "kind",
+    label: "Type",
+    options: Object.entries(EMAIL_KIND_LABEL).map(([value, label]) => ({ value, label })),
+    get: (m) => m.kind,
+  },
+  { kind: "date", key: "sent", label: "Sent", get: (m) => dateIn(m.sent_at), presets: [] },
+];
+
 function Outbox() {
   const q = useApi<EmailRecord[]>("/emails?limit=500");
   const [open, setOpen] = useState<EmailRecord | null>(null);
-  const [kind, setKind] = useState("");
-  const [search, setSearch] = useState("");
-  const needle = search.trim().toLowerCase();
-  const rows = (q.data ?? []).filter(
-    (m) => (!kind || m.kind === kind) && (!needle || `${m.subject} ${m.to_address}`.toLowerCase().includes(needle)),
-  );
+  const filters = useFilters(EMAIL_FILTERS, (m) => `${m.subject} ${m.to_address}`);
+  const rows = filters.apply(q.data ?? []);
   const columns: Column<EmailRecord>[] = [
     { key: "sent", header: "Sent", cell: (m) => stamp(m.sent_at) },
     { key: "to", header: "To", cell: (m) => m.to_address || "—" },
-    { key: "subject", header: "Subject", cell: (m) => <button type="button" className="link-button" onClick={() => setOpen(m)}>{m.subject}</button> },
-    { key: "via", header: "Delivery", cell: (m) => (m.delivered_via === "outbox" ? "Not sent (demo outbox)" : m.delivered_via === "resend" ? "Delivered" : m.delivered_via) },
+    { key: "subject", header: "Subject", primary: true, cell: (m) => m.subject },
+    { key: "via", header: "Delivery", cell: (m) => deliveryLabel(m.delivered_via) },
   ];
   return (
     <Section title="Email outbox">
-      <p className="small muted">
-        Every booking request, reminder and cancellation is logged here. Without a RESEND_API_KEY on the server, emails stay in this outbox
-        instead of being delivered. Open one to use its confirm and decline links yourself.
-      </p>
-      <div className="row">
-        <Field label="Type">
-          {(p) => (
-            <Select {...p} value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="">All emails</option>
-              {Object.entries(EMAIL_KIND_LABEL).map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Search">
-          {(p) => <Input {...p} type="search" placeholder="Location, brand or email" value={search} onChange={(e) => setSearch(e.target.value)} />}
-        </Field>
-      </div>
-      {q.isPending ? <Loading /> : q.error ? <LoadError error={q.error} /> : (
-        <>
-          <p className="small muted">{rows.length} emails</p>
-          <Table columns={columns} rows={rows} rowKey={(m) => m.id} onRowClick={setOpen} empty="No emails match." />
-        </>
-      )}
+      <FilterBar filters={filters} searchLabel="Search emails" count={`${rows.length} email${rows.length === 1 ? "" : "s"}`} />
+      {q.isPending ? <Loading /> : q.error ? <LoadError error={q.error} /> : <Table columns={columns} rows={rows} rowKey={(m) => m.id} onRowClick={setOpen} empty="No emails match." caption="Emails" />}
       <Dialog open={open != null} onClose={() => setOpen(null)} title={open?.subject ?? ""} subtitle={open ? `To ${open.to_address}` : undefined}>
         {/* Email HTML is generated by the server from escaped values, so it is safe to render as-is. */}
         {open && <div className="email-preview" dangerouslySetInnerHTML={{ __html: open.html }} />}

@@ -11,8 +11,12 @@ import {
   type PrimaryGoal,
 } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
-import { Button, ButtonLink, Field, FormError, Input, Select } from "../ui/controls.tsx";
-import { PageHeader, Section } from "../ui/layout.tsx";
+import { Button, ButtonLink, Field, FormError, Input } from "../ui/controls.tsx";
+import { DatePicker } from "../ui/DatePicker.tsx";
+import { PlusIcon } from "../ui/icons.tsx";
+import { PageHeader } from "../ui/layout.tsx";
+import { Combobox, Select } from "../ui/Select.tsx";
+import { CAMPAIGN_TONE } from "../ui/tones.ts";
 
 const NEW_CLIENT = "new";
 
@@ -87,17 +91,18 @@ export function CampaignFields({
     <div className="stack">
       <Field label="Client">
         {(p) => (
-          <Select {...p} required value={values.client_id} onChange={(e) => set("client_id", e.target.value)}>
-            <option value="" disabled>
-              Pick a client
-            </option>
-            {clients.data?.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-            {allowNewClient && <option value={NEW_CLIENT}>+ New client</option>}
-          </Select>
+          <Combobox
+            {...p}
+            required
+            placeholder="Pick a client"
+            searchLabel="Search clients"
+            options={[
+              ...(clients.data ?? []).map((c) => ({ value: String(c.id), label: c.name })),
+              ...(allowNewClient ? [{ value: NEW_CLIENT, label: "New client", icon: <PlusIcon aria-hidden="true" />, pinned: true }] : []),
+            ]}
+            value={values.client_id || null}
+            onChange={(v) => set("client_id", v)}
+          />
         )}
       </Field>
       {values.client_id === NEW_CLIENT && (
@@ -118,41 +123,31 @@ export function CampaignFields({
       <Field label="Campaign name">
         {(p) => <Input {...p} required value={values.name} onChange={(e) => set("name", e.target.value)} />}
       </Field>
-      <div className="form-grid">
+      <div className="grid-2">
         <Field label="Start date">
-          {(p) => <Input {...p} type="date" required value={values.start_date} onChange={(e) => set("start_date", e.target.value)} />}
+          {(p) => <DatePicker {...p} required value={values.start_date} onChange={(v) => set("start_date", v)} />}
         </Field>
         <Field label="End date">
-          {(p) => (
-            <Input
-              {...p}
-              type="date"
-              required
-              min={values.start_date || undefined}
-              value={values.end_date}
-              onChange={(e) => set("end_date", e.target.value)}
-            />
-          )}
+          {(p) => <DatePicker {...p} required min={values.start_date || undefined} value={values.end_date} onChange={(v) => set("end_date", v)} />}
         </Field>
-        <Field label="Client pays (CAD)" hint="What the brand pays the agency">
+        <Field label="Client pays (CAD)">
           {(p) => (
             <Input {...p} type="number" min={0} step="0.01" inputMode="decimal" required value={values.client_pays} onChange={(e) => set("client_pays", e.target.value)} />
           )}
         </Field>
-        <Field label="Cost budget (CAD)" hint="What the agency plans to spend">
+        <Field label="Cost budget (CAD)">
           {(p) => (
             <Input {...p} type="number" min={0} step="0.01" inputMode="decimal" required value={values.cost_budget} onChange={(e) => set("cost_budget", e.target.value)} />
           )}
         </Field>
-        <Field label="Primary goal" hint={`Headline KPI: ${HEADLINE_KPI_LABEL[values.primary_goal].toLowerCase()}`}>
+        <Field label="Primary goal">
           {(p) => (
-            <Select {...p} value={values.primary_goal} onChange={(e) => set("primary_goal", e.target.value as PrimaryGoal)}>
-              {PRIMARY_GOALS.map((g) => (
-                <option key={g} value={g}>
-                  {GOAL_LABEL[g]}
-                </option>
-              ))}
-            </Select>
+            <Select
+              {...p}
+              options={PRIMARY_GOALS.map((g) => ({ value: g, label: GOAL_LABEL[g], detail: HEADLINE_KPI_LABEL[g] }))}
+              value={values.primary_goal}
+              onChange={(v) => set("primary_goal", v)}
+            />
           )}
         </Field>
         <Field label="Planned events">
@@ -162,13 +157,12 @@ export function CampaignFields({
         </Field>
         <Field label="Status">
           {(p) => (
-            <Select {...p} value={values.status} onChange={(e) => set("status", e.target.value as CampaignStatus)}>
-              {CAMPAIGN_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {CAMPAIGN_STATUS_LABEL[s]}
-                </option>
-              ))}
-            </Select>
+            <Select
+              {...p}
+              options={CAMPAIGN_STATUSES.map((s) => ({ value: s, label: CAMPAIGN_STATUS_LABEL[s], tone: CAMPAIGN_TONE[s] }))}
+              value={values.status}
+              onChange={(v) => set("status", v)}
+            />
           )}
         </Field>
       </div>
@@ -188,11 +182,9 @@ export function NewCampaignPage() {
 
   return (
     <>
-      <PageHeader title="New campaign" />
+      <PageHeader back={{ to: "/campaigns", label: "Campaigns" }} title="New campaign" />
       <form className="stack narrow" onSubmit={submit}>
-        <Section title="Details">
-          <CampaignFields values={values} onChange={setValues} />
-        </Section>
+        <CampaignFields values={values} onChange={setValues} />
         <FormError error={create.error} />
         <div className="row">
           <Button type="submit" variant="primary" disabled={create.isPending}>

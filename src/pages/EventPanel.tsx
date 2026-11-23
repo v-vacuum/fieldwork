@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import type { EventDetail, Location, StaffSummary } from "../../shared/api.ts";
 import {
   BOOKABLE_STATUSES,
@@ -15,17 +15,21 @@ import {
 } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
 import { dayYear, money, num, pct, stamp, timeRange, unitMoney } from "../format.ts";
-import { Button, Field, FormError, Input, Select, Textarea } from "../ui/controls.tsx";
+import { Button, Field, FormError, Input, Textarea } from "../ui/controls.tsx";
 import { EventStatusBadge, LoadError, Loading, Meter } from "../ui/data.tsx";
+import { DatePicker } from "../ui/DatePicker.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Section } from "../ui/layout.tsx";
+import { useLiveSearchParams } from "../ui/searchParams.ts";
+import { Combobox, Select } from "../ui/Select.tsx";
+import { TimePicker } from "../ui/TimePicker.tsx";
 import { useToast } from "../ui/Toast.tsx";
 
 const BOOKABLE = new Set<EventStatus>(BOOKABLE_STATUSES);
 const HAS_RESULTS = new Set<EventStatus>(RESULT_STATUSES);
 
 export function EventPanel() {
-  const [params, setParams] = useSearchParams();
+  const [params, updateParams] = useLiveSearchParams();
   const eventId = params.get("event");
   const q = useApi<EventDetail>(eventId ? `/events/${eventId}` : null);
   // Forms below are seeded from the data once, so each opening waits for a fresh fetch.
@@ -37,11 +41,7 @@ export function EventPanel() {
     void refetch();
   }, [eventId, refetch]);
   const fresh = q.data && q.dataUpdatedAt >= openedAt;
-  const close = () => {
-    const next = new URLSearchParams(params);
-    next.delete("event");
-    setParams(next);
-  };
+  const close = () => updateParams((next) => next.delete("event"));
   const e = fresh ? q.data : undefined;
   return (
     <Dialog
@@ -94,7 +94,7 @@ function BookingSection({ event: e }: { event: EventDetail }) {
   return (
     <Section level={3} title="Booking">
       <div className="row">
-        <EventStatusBadge status={e.status} />
+        <EventStatusBadge event={e} />
         <span>
           {dayYear(e.date)} · {timeRange(e.start_time, e.end_time)}
         </span>
@@ -127,10 +127,10 @@ function BookingSection({ event: e }: { event: EventDetail }) {
         )}
       </dl>
       {e.status === "declined" && (
-        <p className="notice">Change the date, time or location in Details below and a new request goes out automatically.</p>
+        <p className="notice">Change the date, time or store in Details below and a new request goes out automatically.</p>
       )}
       {noEmail && BOOKABLE.has(e.status) && (
-        <p className="notice">This location has no contact email. Add one on the location page, or mark the event confirmed.</p>
+        <p className="notice">This store has no contact email. Add one on the store page, or mark the event confirmed.</p>
       )}
       <div className="row">
         {BOOKABLE.has(e.status) && (
@@ -362,18 +362,17 @@ function StaffSection({ event: e }: { event: EventDetail }) {
         >
           <Field label="Assign staff">
             {(p) => (
-              <Select {...p} required value={staffId} onChange={(ev) => setStaffId(ev.target.value)}>
-                <option value="" disabled>
-                  Pick someone
-                </option>
-                {staff.data
-                  ?.filter((s) => !assigned.has(s.id))
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} · {money(s.hourly_rate)}/h{busy(s) ? " · already booked then" : ""}
-                    </option>
-                  ))}
-              </Select>
+              <Combobox
+                {...p}
+                required
+                placeholder="Pick someone"
+                searchLabel="Search staff"
+                options={(staff.data ?? [])
+                  .filter((s) => !assigned.has(s.id))
+                  .map((s) => ({ value: String(s.id), label: s.name, detail: `${money(s.hourly_rate)}/h${busy(s) ? " · already booked then" : ""}` }))}
+                value={staffId || null}
+                onChange={setStaffId}
+              />
             )}
           </Field>
           <Field label="Hours">
@@ -550,13 +549,12 @@ function ExpensesSection({ event: e }: { event: EventDetail }) {
         >
           <Field label="Category">
             {(p) => (
-              <Select {...p} value={form.category} onChange={(ev) => setForm({ ...form, category: ev.target.value as ExpenseCategory })}>
-                {EXPENSE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {EXPENSE_CATEGORY_LABEL[c]}
-                  </option>
-                ))}
-              </Select>
+              <Select
+                {...p}
+                options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: EXPENSE_CATEGORY_LABEL[c] }))}
+                value={form.category}
+                onChange={(category) => setForm({ ...form, category })}
+              />
             )}
           </Field>
           <Field label="Amount (CAD)">
@@ -602,40 +600,40 @@ function DetailsSection({ event: e }: { event: EventDetail }) {
         onSubmit={(ev) => {
           ev.preventDefault();
           save.mutate(undefined, {
-            onSuccess: (r) => toast(r.rebooked ? "Saved. A new booking request went to the location." : "Event saved."),
+            onSuccess: (r) => toast(r.rebooked ? "Saved. A new booking request went to the store." : "Event saved."),
           });
         }}
       >
-        <Field label="Location">
+        <Field label="Store">
           {(p) => (
-            <Select {...p} value={form.location_id} onChange={(ev) => setForm({ ...form, location_id: ev.target.value })}>
-              {locations.data?.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                  {l.city ? `, ${l.city}` : ""}
-                </option>
-              ))}
-            </Select>
+            <Combobox
+              {...p}
+              required
+              searchLabel="Search stores"
+              options={(locations.data ?? []).map((l) => ({ value: String(l.id), label: l.name, detail: l.city }))}
+              value={form.location_id}
+              onChange={(location_id) => setForm({ ...form, location_id })}
+            />
           )}
         </Field>
         <div className="grid-2">
-          <Field label="Date">{(p) => <Input {...p} type="date" required value={form.date} onChange={(ev) => setForm({ ...form, date: ev.target.value })} />}</Field>
+          <Field label="Date">{(p) => <DatePicker {...p} required value={form.date} onChange={(date) => setForm({ ...form, date })} />}</Field>
           <Field label="Cost budget (CAD)">
             {(p) => (
               <Input {...p} type="number" min={0} step="0.01" inputMode="decimal" value={form.cost_budget} onChange={(ev) => setForm({ ...form, cost_budget: ev.target.value })} />
             )}
           </Field>
           <Field label="Start time">
-            {(p) => <Input {...p} type="time" required value={form.start_time} onChange={(ev) => setForm({ ...form, start_time: ev.target.value })} />}
+            {(p) => <TimePicker {...p} required value={form.start_time} onChange={(start_time) => setForm({ ...form, start_time })} />}
           </Field>
           <Field label="End time">
-            {(p) => <Input {...p} type="time" required value={form.end_time} onChange={(ev) => setForm({ ...form, end_time: ev.target.value })} />}
+            {(p) => <TimePicker {...p} required value={form.end_time} onChange={(end_time) => setForm({ ...form, end_time })} />}
           </Field>
         </div>
         {!HAS_RESULTS.has(e.status) && (
           <Field label="Notes">{(p) => <Textarea {...p} value={form.notes} onChange={(ev) => setForm({ ...form, notes: ev.target.value })} />}</Field>
         )}
-        {booked && rescheduling && <p className="notice">Saving sends a new booking request to the location contact.</p>}
+        {booked && rescheduling && <p className="notice">Saving sends a new booking request to the store contact.</p>}
         <FormError error={save.error} />
         <div>
           <Button type="submit" disabled={save.isPending}>

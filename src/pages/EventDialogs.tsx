@@ -3,9 +3,13 @@ import { type ChangeEvent, useState } from "react";
 import type { CampaignDetail, CsvEventRow, Location } from "../../shared/api.ts";
 import { api, useAction, useApi } from "../api.ts";
 import { day, money } from "../format.ts";
-import { Button, Checkbox, Field, FormError, Input, Select } from "../ui/controls.tsx";
+import { Button, Checkbox, Field, FormError, Input } from "../ui/controls.tsx";
 import { type Column, Table } from "../ui/data.tsx";
+import { DatePicker } from "../ui/DatePicker.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
+import { DownloadIcon, PlusIcon } from "../ui/icons.tsx";
+import { Combobox } from "../ui/Select.tsx";
+import { TimePicker } from "../ui/TimePicker.tsx";
 import { useToast } from "../ui/Toast.tsx";
 
 const NEW_LOCATION = "new";
@@ -24,7 +28,7 @@ export function LocationFields({ value, onChange }: { value: LocationDraft; onCh
   const set = (k: keyof LocationDraft) => (e: ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
   return (
     <div className="form-grid">
-      <Field label="Location name">{(p) => <Input {...p} required value={value.name} onChange={set("name")} />}</Field>
+      <Field label="Store name">{(p) => <Input {...p} required value={value.name} onChange={set("name")} />}</Field>
       <Field label="Address">{(p) => <Input {...p} value={value.address} onChange={set("address")} autoComplete="street-address" />}</Field>
       <Field label="City">{(p) => <Input {...p} value={value.city} onChange={set("city")} />}</Field>
       <Field label="Contact name">{(p) => <Input {...p} value={value.contact_name} onChange={set("contact_name")} />}</Field>
@@ -85,20 +89,20 @@ export function AddEventDialog({ open, onClose, campaign }: { open: boolean; onC
           });
         }}
       >
-        <Field label="Location">
+        <Field label="Store">
           {(p) => (
-            <Select {...p} required value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-              <option value="" disabled>
-                Pick a location
-              </option>
-              {locations.data?.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                  {l.city ? `, ${l.city}` : ""}
-                </option>
-              ))}
-              <option value={NEW_LOCATION}>+ New location</option>
-            </Select>
+            <Combobox
+              {...p}
+              required
+              placeholder="Pick a store"
+              searchLabel="Search stores"
+              options={[
+                ...(locations.data ?? []).map((l) => ({ value: String(l.id), label: l.name, detail: l.city })),
+                { value: NEW_LOCATION, label: "New store", icon: <PlusIcon aria-hidden="true" />, pinned: true },
+              ]}
+              value={locationId || null}
+              onChange={setLocationId}
+            />
           )}
         </Field>
         {locationId === NEW_LOCATION && (
@@ -107,14 +111,12 @@ export function AddEventDialog({ open, onClose, campaign }: { open: boolean; onC
           </div>
         )}
         <div className="form-grid">
-          <Field label="Date">
-            {(p) => <Input {...p} type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />}
-          </Field>
+          <Field label="Date">{(p) => <DatePicker {...p} required value={form.date} onChange={(date) => setForm({ ...form, date })} />}</Field>
           <Field label="Start time">
-            {(p) => <Input {...p} type="time" required value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} />}
+            {(p) => <TimePicker {...p} required value={form.start_time} onChange={(start_time) => setForm({ ...form, start_time })} />}
           </Field>
           <Field label="End time">
-            {(p) => <Input {...p} type="time" required value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} />}
+            {(p) => <TimePicker {...p} required value={form.end_time} onChange={(end_time) => setForm({ ...form, end_time })} />}
           </Field>
           <Field label="Cost budget (CAD)">
             {(p) => (
@@ -219,7 +221,7 @@ export function ImportDialog({ open, onClose, campaign }: { open: boolean; onClo
   const columns: Column<CsvEventRow>[] = [
     { key: "date", header: "Date", cell: (r) => (/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? day(r.date) : r.date) },
     { key: "time", header: "Time", cell: (r) => `${r.start_time}–${r.end_time}` },
-    { key: "location", header: "Location", cell: (r) => r.location_name },
+    { key: "location", header: "Store", cell: (r) => r.location_name },
     { key: "city", header: "City", cell: (r) => r.city },
     { key: "budget", header: "Budget", numeric: true, cell: (r) => money(r.cost_budget) },
   ];
@@ -245,7 +247,7 @@ export function ImportDialog({ open, onClose, campaign }: { open: boolean; onClo
               upload.mutate(undefined, {
                 onSuccess: (r) => {
                   toast(
-                    `Imported ${r.imported} events: ${r.existingLocations} existing and ${r.newLocations} new locations` +
+                    `Imported ${r.imported} events: ${r.existingLocations} existing and ${r.newLocations} new stores` +
                       (r.updatedContacts > 0 ? `, ${r.updatedContacts} contacts updated from the file.` : "."),
                   );
                   reset();
@@ -259,17 +261,18 @@ export function ImportDialog({ open, onClose, campaign }: { open: boolean; onClo
         </>
       }
     >
-      <p className="muted">
-        Columns: date, start time, end time, location name, address, city, contact name, contact email, cost budget. Rows that match an
-        existing location by name, address and city reuse it, and the file’s contact details replace the stored ones.{" "}
-        <a href="/events-template.csv" download>
-          Download a template
-        </a>
-        .
-      </p>
-      <Field label="CSV file">
+      <Field
+        label="CSV file"
+        hint="A row matching an existing store by name, address and city reuses it and replaces its contact details."
+      >
         {(p) => <Input {...p} type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} />}
       </Field>
+      <div>
+        <a className="button" href="/events-template.csv" download>
+          <DownloadIcon aria-hidden="true" />
+          Download template
+        </a>
+      </div>
       {parseError && <p className="field-error" role="alert">{parseError}</p>}
       {rows.length > 0 && (
         <div className="stack-sm">

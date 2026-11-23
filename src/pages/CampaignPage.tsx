@@ -1,14 +1,21 @@
 import { useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import type { CampaignDetail } from "../../shared/api.ts";
-import { BOOKABLE_STATUSES, EVENT_STATUSES, EVENT_STATUS_LABEL, type EventStatus, HEADLINE_KPI_LABEL, ratio } from "../../shared/domain.ts";
+import { BOOKABLE_STATUSES, HEADLINE_KPI_LABEL, ratio } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
 import { EventTable } from "../components.tsx";
+import { eventFilterDefs, eventSearchText } from "../eventFilters.ts";
 import { pct, range, unitMoney } from "../format.ts";
-import { Button, Field, FormError, Input, Select } from "../ui/controls.tsx";
-import { CampaignStatusBadge, LoadError, Loading, Stat, Stats } from "../ui/data.tsx";
+import { Button, Field, FormError } from "../ui/controls.tsx";
+import { CampaignStatusBadge, LoadError, Loading, type Selection, Stat, Stats, useSelection } from "../ui/data.tsx";
+import { DatePicker } from "../ui/DatePicker.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
+import { useFilters } from "../ui/filters.ts";
+import { SendIcon } from "../ui/icons.tsx";
 import { PageHeader, Section, Tabs, useTab } from "../ui/layout.tsx";
+import { useLiveSearchParams } from "../ui/searchParams.ts";
+import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { BudgetTab, InventoryTab, PerformanceTab } from "./CampaignTabs.tsx";
 import { CampaignWorkflow, campaignSteps } from "./CampaignWorkflow.tsx";
@@ -29,10 +36,10 @@ export function CampaignPage() {
   const { id } = useParams();
   const q = useApi<CampaignDetail>(`/campaigns/${id}`);
   const tab = useTab(TABS);
-  const [params, setParams] = useSearchParams();
+  const [params, updateParams] = useLiveSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const selection = useSelection();
   const [dialog, setDialog] = useState<"book" | "edit" | "duplicate" | null>(null);
 
 
@@ -41,22 +48,22 @@ export function CampaignPage() {
   const c = q.data;
   const m = c.metrics;
 
-  const setParam = (key: string, value: string | null) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next);
-  };
+  const setParam = (key: string, value: string | null) =>
+    updateParams((next) => {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    });
 
   return (
     <>
       {/* Internal figures (margin, confirmation rate) never print: only the report below does. */}
       <div className="contents no-print">
       <PageHeader
-        eyebrow={c.client_name}
+        back={{ to: "/campaigns", label: "Campaigns" }}
         title={c.name}
         meta={
           <>
+            <span>{c.client_name}</span>
             <span>{range(c.start_date, c.end_date)}</span>
             <CampaignStatusBadge status={c.status} />
           </>
@@ -89,7 +96,7 @@ export function CampaignPage() {
 
       <Tabs tabs={TABS} labels={TAB_LABEL} current={tab} />
 
-      {tab === "events" && <EventsTab campaign={c} selected={selected} setSelected={setSelected} onBook={() => setDialog("book")} />}
+      {tab === "events" && <EventsTab campaign={c} selection={selection} onBook={() => setDialog("book")} />}
       {tab === "budget" && <BudgetTab campaign={c} />}
       {tab === "performance" && <PerformanceTab campaign={c} />}
       {tab === "inventory" && <InventoryTab campaign={c} />}
@@ -99,8 +106,8 @@ export function CampaignPage() {
         open={dialog === "book"}
         onClose={() => setDialog(null)}
         campaign={c}
-        selected={selected}
-        onSent={() => setSelected(new Set())}
+        selected={selection.selected}
+        onSent={selection.clear}
       />
       {dialog === "edit" && <EditCampaignDialog open onClose={() => setDialog(null)} campaign={c} />}
       {dialog === "duplicate" && (
@@ -119,80 +126,49 @@ export function CampaignPage() {
   );
 }
 
-function EventsTab({
-  campaign,
-  selected,
-  setSelected,
-  onBook,
-}: {
-  campaign: CampaignDetail;
-  selected: Set<number>;
-  setSelected: (s: Set<number>) => void;
-  onBook: () => void;
-}) {
-  const [params, setParams] = useSearchParams();
+const EVENT_FILTERS = ["status", "date", "location", "cost", "budget"] as const;
+
+function EventsTab({ campaign, selection, onBook }: { campaign: CampaignDetail; selection: Selection; onBook: () => void }) {
+  const [, updateParams] = useLiveSearchParams();
   const toast = useToast();
-  const status = (params.get("status") ?? "") as EventStatus | "";
   const split = useAction(() => api(`/campaigns/${campaign.id}/split-budget`, { method: "POST" }));
-  const rows = campaign.events.filter((e) => !status || e.status === status);
-  const counts = new Map<EventStatus, number>();
-  for (const e of campaign.events) counts.set(e.status, (counts.get(e.status) ?? 0) + 1);
+  const filters = useFilters(eventFilterDefs(campaign.events, EVENT_FILTERS), eventSearchText);
+  const rows = filters.apply(campaign.events);
+  const bookable = campaign.events.filter((e) => selection.selected.has(e.id) && BOOKABLE_STATUSES.includes(e.status)).length;
 
-  const open = (key: string, value: string | null) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: key === "status" });
-  };
-
-  const toggle = (id: number) => {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelected(next);
-  };
+  const openAdd = (value: "import" | "event") => updateParams((next) => next.set("add", value));
 
   return (
     <Section
       title={`Events (${campaign.events.length})`}
       actions={
         <>
-          {selected.size > 0 && <Button onClick={onBook}>Request {selected.size} selected</Button>}
           <Button
             disabled={split.isPending || campaign.events.length === 0}
             onClick={() => split.mutate(undefined, { onSuccess: () => toast("Cost budget split evenly across events.") })}
           >
             Split budget evenly
           </Button>
-          <Button onClick={() => open("add", "import")}>Import CSV</Button>
-          <Button variant="primary" onClick={() => open("add", "event")}>
+          <Button onClick={() => openAdd("import")}>Import CSV</Button>
+          <Button variant="primary" onClick={() => openAdd("event")}>
             Add event
           </Button>
         </>
       }
     >
-      <div className="row">
-        <Field label="Status">
-          {(p) => (
-            <Select {...p} value={status} onChange={(e) => open("status", e.target.value || null)}>
-              <option value="">All ({campaign.events.length})</option>
-              {EVENT_STATUSES.filter((s) => counts.has(s)).map((s) => (
-                <option key={s} value={s}>
-                  {EVENT_STATUS_LABEL[s]} ({counts.get(s)})
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-      </div>
+      <FilterBar filters={filters} searchLabel="Search events" count={`${rows.length} event${rows.length === 1 ? "" : "s"}`} />
       <FormError error={split.error} />
       <EventTable
         events={rows}
-        selectable
-        selected={selected}
-        onToggle={toggle}
-        empty={campaign.events.length === 0 ? "No events yet. Import a CSV or add one." : "No events with this status."}
+        selection={selection}
+        empty={campaign.events.length === 0 ? "No events yet. Import a CSV or add one." : "No events match."}
       />
+      <SelectionBar count={selection.selected.size} noun="event" onClear={selection.clear}>
+        <Button variant="primary" disabled={bookable === 0} onClick={onBook}>
+          <SendIcon aria-hidden="true" />
+          {bookable === 0 ? "None can be requested" : `Request ${bookable} booking${bookable === 1 ? "" : "s"}`}
+        </Button>
+      </SelectionBar>
     </Section>
   );
 }
@@ -207,7 +183,7 @@ function BookingDialog({
   open: boolean;
   onClose: () => void;
   campaign: CampaignDetail;
-  selected: Set<number>;
+  selected: ReadonlySet<number>;
   onSent: () => void;
 }) {
   const toast = useToast();
@@ -254,7 +230,7 @@ function BookingDialog({
           : `Every unscheduled event in this campaign (${unscheduled.length}) gets a request.`}
       </p>
       <p className="muted">
-        Each location contact gets an email with the event details, a calendar invite and confirm / decline buttons. Status updates here
+        Each store contact gets an email with the event details, a calendar invite and confirm / decline buttons. Status updates here
         when they answer. They get a reminder the day before.
       </p>
       <FormError error={send.error} />
@@ -288,7 +264,7 @@ function DuplicateDialog({ campaign, onClose, onDone }: { campaign: CampaignDeta
         costs and results aren’t copied.
       </p>
       <Field label="New start date" hint={shiftDays === 0 ? "Events keep their dates" : `Every event moves ${Math.abs(shiftDays)} days ${shiftDays > 0 ? "later" : "earlier"}`}>
-        {(p) => <Input {...p} type="date" required value={start} onChange={(e) => setStart(e.target.value)} />}
+        {(p) => <DatePicker {...p} required value={start} onChange={setStart} />}
       </Field>
       <FormError error={duplicate.error} />
     </Dialog>

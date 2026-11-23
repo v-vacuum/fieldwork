@@ -1,59 +1,96 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import type { StaffSummary } from "../../shared/api.ts";
 import { api, useAction, useApi } from "../api.ts";
+import { useEventHref } from "../components.tsx";
 import { day, money, timeRange } from "../format.ts";
 import { Button, Field, FormError, Input } from "../ui/controls.tsx";
-import { type Column, LoadError, Loading, Table } from "../ui/data.tsx";
+import { Badge, type Column, LoadError, Loading, Table } from "../ui/data.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
+import { type FilterDef, useFilters } from "../ui/filters.ts";
+import { PlusIcon } from "../ui/icons.tsx";
 import { PageHeader, Section } from "../ui/layout.tsx";
 import { useToast } from "../ui/Toast.tsx";
+import { ATTENTION_TONE } from "../ui/tones.ts";
 
 type Upcoming = StaffSummary["upcoming"][number] & { staff_name: string };
+
+const isDoubleBooked = (s: StaffSummary) => s.upcoming.some((u) => u.conflicts.length > 0);
+
+const shiftFilters = (shifts: Upcoming[]): FilterDef<Upcoming>[] => [
+  {
+    kind: "multi",
+    key: "staff",
+    label: "Staff",
+    options: [...new Map(shifts.map((u) => [u.staff_id, u.staff_name]))].map(([value, label]) => ({ value, label })),
+    get: (u) => u.staff_id,
+  },
+  { kind: "date", key: "date", label: "Date", params: ["from", "to"], get: (u) => u.date },
+  {
+    kind: "multi",
+    key: "campaign",
+    label: "Campaign",
+    options: [...new Map(shifts.map((u) => [u.campaign_id, u.campaign_name]))].map(([value, label]) => ({ value, label })),
+    get: (u) => u.campaign_id,
+  },
+  {
+    kind: "single",
+    key: "conflict",
+    label: "Conflicts",
+    options: [{ value: "yes", label: "Double-booked", tone: ATTENTION_TONE.double_booked }],
+    get: (u) => (u.conflicts.length > 0 ? "yes" : "no"),
+  },
+];
 
 export function StaffPage() {
   const q = useApi<StaffSummary[]>("/staff");
   const [editing, setEditing] = useState<StaffSummary | "new" | null>(null);
+  const eventHref = useEventHref();
+  const shifts: Upcoming[] = (q.data ?? [])
+    .flatMap((s) => s.upcoming.map((u) => ({ ...u, staff_name: s.name })))
+    .sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+  const filters = useFilters(shiftFilters(shifts), (u) => `${u.staff_name} ${u.location_name} ${u.campaign_name}`);
   if (q.isPending) return <Loading />;
   if (q.error) return <LoadError error={q.error} />;
+  const shownShifts = filters.apply(shifts);
 
   const columns: Column<StaffSummary>[] = [
-    { key: "name", header: "Name", cell: (s) => <span className="bold">{s.name}</span> },
-    { key: "email", header: "Email", cell: (s) => s.email || "—" },
+    { key: "name", header: "Name", primary: true, cell: (s) => s.name, secondary: (s) => s.email },
     { key: "rate", header: "Hourly rate", numeric: true, cell: (s) => money(s.hourly_rate) },
     { key: "upcoming", header: "Upcoming shifts", numeric: true, cell: (s) => s.upcoming.length },
     {
       key: "conflicts",
       header: "Conflicts",
-      cell: (s) => (s.upcoming.some((u) => u.conflicts.length > 0) ? <span className="bold">Double-booked</span> : "—"),
+      cell: (s) => isDoubleBooked(s) && <Badge tone={ATTENTION_TONE.double_booked}>Double-booked</Badge>,
     },
-    { key: "edit", header: <span className="sr-only">Edit</span>, cell: (s) => <Button variant="ghost" onClick={() => setEditing(s)}>Edit</Button> },
   ];
 
-  const shifts: Upcoming[] = q.data
-    .flatMap((s) => s.upcoming.map((u) => ({ ...u, staff_name: s.name })))
-    .sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
-
   const shiftColumns: Column<Upcoming>[] = [
-    { key: "date", header: "Date", cell: (u) => day(u.date) },
-    { key: "time", header: "Time", cell: (u) => timeRange(u.start_time, u.end_time) },
+    { key: "date", header: "Date", cell: (u) => <span className="nowrap">{day(u.date)}</span>, secondary: (u) => <span className="nowrap tabular">{timeRange(u.start_time, u.end_time)}</span> },
     { key: "staff", header: "Staff", cell: (u) => u.staff_name },
-    {
-      key: "where",
-      header: "Event",
-      cell: (u) => <Link to={`/campaigns/${u.campaign_id}?event=${u.event_id}`}>{u.location_name}</Link>,
-    },
-    { key: "campaign", header: "Campaign", cell: (u) => u.campaign_name },
+    { key: "where", header: "Event", primary: true, cell: (u) => u.location_name, secondary: (u) => u.campaign_name },
     { key: "hours", header: "Hours", numeric: true, cell: (u) => u.scheduled_hours },
-    { key: "conflict", header: "Warning", cell: (u) => (u.conflicts.length ? <span className="bold">Overlaps {u.conflicts.join("; ")}</span> : "") },
+    {
+      key: "conflict",
+      header: "Conflict",
+      cell: (u) => u.conflicts.length > 0 && <Badge tone={ATTENTION_TONE.double_booked}>Overlaps {u.conflicts.join("; ")}</Badge>,
+    },
   ];
 
   return (
     <>
-      <PageHeader title="Staff" actions={<Button variant="primary" onClick={() => setEditing("new")}>Add staff</Button>} />
-      <Table columns={columns} rows={q.data} rowKey={(s) => s.id} empty="Add your brand ambassadors and their hourly rates." />
-      <Section title={`Upcoming assignments (${shifts.length})`}>
-        <Table columns={shiftColumns} rows={shifts} rowKey={(u) => u.id} empty="No upcoming assignments." />
+      <PageHeader title="Staff" actions={<Button variant="primary" onClick={() => setEditing("new")}><PlusIcon aria-hidden="true" />Add staff</Button>} />
+      <Table columns={columns} rows={q.data} rowKey={(s) => s.id} onRowClick={setEditing} caption="Staff" empty="Add your brand ambassadors and their hourly rates." />
+      <Section title="Upcoming shifts">
+        <FilterBar filters={filters} searchLabel="Search shifts" count={`${shownShifts.length} shift${shownShifts.length === 1 ? "" : "s"}`} />
+        <Table
+          columns={shiftColumns}
+          rows={shownShifts}
+          rowKey={(u) => u.id}
+          rowHref={(u) => eventHref(u.event_id)}
+          caption="Upcoming shifts"
+          empty={shifts.length === 0 ? "No upcoming shifts." : "No shifts match."}
+        />
       </Section>
       {editing && <StaffDialog staff={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </>
