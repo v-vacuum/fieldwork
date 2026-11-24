@@ -1,5 +1,6 @@
 import type {
   Assignment,
+  AttentionEntry,
   Campaign,
   CampaignSummary,
   Client,
@@ -15,7 +16,7 @@ import type {
   Staff,
 } from "../shared/api.ts";
 import {
-  type AttentionItem,
+  type AttentionKind,
   type CampaignMetrics,
   type CostBreakdown,
   type EventMetrics,
@@ -327,49 +328,61 @@ export function sortByHeadline<T extends { headline: number | null }>(rows: T[])
   return rows.sort((a, b) => (a.headline ?? Infinity) - (b.headline ?? Infinity));
 }
 
-export function attentionItems(snap: Snapshot): AttentionItem[] {
-  const items: AttentionItem[] = [];
+export function attentionItems(snap: Snapshot): AttentionEntry[] {
+  const items: AttentionEntry[] = [];
   const now = Date.now();
   const label = (e: EventRow) => {
     const s = snap.summarizeEvent(e);
     return { title: `${s.location_name} · ${day(s.date)}`, campaign: `${s.client_name} — ${s.campaign_name}` };
   };
   const eventHref = (e: EventRow) => `/campaigns/${e.campaign_id}?event=${e.id}`;
+  const eventItem = (kind: AttentionKind, e: EventRow, extra?: { detail: string; note: string }): AttentionEntry => {
+    const { title, campaign } = label(e);
+    return {
+      kind,
+      title,
+      detail: extra ? `${campaign} · ${extra.detail}` : campaign,
+      href: eventHref(e),
+      subject: snap.locationById.get(e.location_id)!.name,
+      context: snap.campaignById.get(e.campaign_id)!.name,
+      note: extra?.note ?? null,
+      date: e.date,
+      event_id: e.id,
+      count: 1,
+    };
+  };
 
   for (const e of snap.events) {
-    const { title, campaign } = label(e);
     if (hasNoResponse(e, now)) {
-      items.push({ kind: "no_response", title, detail: campaign, href: eventHref(e) });
+      items.push(eventItem("no_response", e));
     }
     if (e.status === "declined") {
-      items.push({
-        kind: "declined",
-        title,
-        detail: e.decline_reason ? `${campaign} · “${e.decline_reason}”` : campaign,
-        href: eventHref(e),
-      });
+      const reason = e.decline_reason;
+      items.push(eventItem("declined", e, reason ? { detail: `“${reason}”`, note: `“${reason}”` } : undefined));
     }
     if (e.status === "confirmed" && (snap.assignmentsByEvent.get(e.id)?.length ?? 0) === 0) {
-      items.push({ kind: "no_staff", title, detail: campaign, href: eventHref(e) });
+      items.push(eventItem("no_staff", e));
     }
     if (snap.eventMetrics.get(e.id)!.overBudget && e.status !== "complete" && snap.campaignById.get(e.campaign_id)!.status !== "completed") {
-      const m = snap.eventMetrics.get(e.id)!;
-      items.push({
-        kind: "over_budget",
-        title,
-        detail: `${campaign} · ${money(m.cost)} of ${money(e.cost_budget)}`,
-        href: eventHref(e),
-      });
+      const spend = `${money(snap.eventMetrics.get(e.id)!.cost)} of ${money(e.cost_budget)}`;
+      items.push(eventItem("over_budget", e, { detail: spend, note: spend }));
     }
   }
 
   const needsResults = snap.events.filter((e) => e.status === "needs_results");
   if (needsResults.length > 0) {
+    const title = `${needsResults.length} event${needsResults.length === 1 ? "" : "s"} waiting for results`;
     items.push({
       kind: "needs_results",
-      title: `${needsResults.length} event${needsResults.length === 1 ? "" : "s"} waiting for results`,
+      title,
       detail: "Close out in the grid",
       href: "/close-out",
+      subject: title,
+      context: [...new Set(needsResults.map((e) => snap.campaignById.get(e.campaign_id)!.name))].join(", "),
+      note: null,
+      date: null,
+      event_id: null,
+      count: needsResults.length,
     });
   }
 
@@ -381,6 +394,12 @@ export function attentionItems(snap: Snapshot): AttentionItem[] {
         title: c.name,
         detail: `${money(m.cost)} spent of ${money(c.cost_budget)} budget`,
         href: `/campaigns/${c.id}?tab=budget`,
+        subject: c.name,
+        context: snap.clientById.get(c.client_id)?.name ?? "",
+        note: `${money(m.cost)} of ${money(c.cost_budget)}`,
+        date: null,
+        event_id: null,
+        count: 1,
       });
     }
   }
@@ -388,16 +407,24 @@ export function attentionItems(snap: Snapshot): AttentionItem[] {
   const seen = new Set<string>();
   for (const a of snap.assignments) {
     const e = snap.eventById.get(a.event_id)!;
-    if (e.date < snap.today || staffConflicts(snap, a).length === 0) continue;
+    const conflicts = staffConflicts(snap, a);
+    if (e.date < snap.today || conflicts.length === 0) continue;
     const key = `${a.staff_id}:${e.date}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const { title } = label(e);
+    const name = snap.staffById.get(a.staff_id)!.name;
     items.push({
       kind: "double_booked",
-      title: `${snap.staffById.get(a.staff_id)!.name} · ${day(e.date)}`,
+      title: `${name} · ${day(e.date)}`,
       detail: `Overlapping shifts, including ${title}`,
       href: eventHref(e),
+      subject: name,
+      context: `${conflicts.length + 1} shifts overlap at ${e.start_time}`,
+      note: null,
+      date: e.date,
+      event_id: e.id,
+      count: 1,
     });
   }
 

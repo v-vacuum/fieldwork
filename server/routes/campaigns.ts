@@ -42,6 +42,7 @@ const createCampaign = campaignFields
 campaigns.get("/overview", async (_req, res) => {
   const snap = await loadSnapshot();
   const weekEnd = addDays(snap.today, 7);
+  const upcoming = snap.events.filter((e) => isLive(e.status) && e.date >= snap.today && e.date < weekEnd);
   const counted = snap.campaigns.filter((c) => c.status !== "draft" && snap.campaignMetrics.get(c.id)!.liveEvents > 0);
   let pays = 0;
   let cost = 0;
@@ -59,13 +60,18 @@ campaigns.get("/overview", async (_req, res) => {
     byClient.set(c.client_id, entry);
   }
   const overview: Overview = {
+    today: snap.today,
     kpis: {
       activeCampaigns: snap.campaigns.filter((c) => c.status === "active").length,
-      eventsThisWeek: snap.events.filter((e) => isLive(e.status) && e.date >= snap.today && e.date < weekEnd).length,
+      eventsThisWeek: upcoming.length,
       budgetUtilization: ratio(cost, budget),
       profitMargin: ratio(pays - cost, pays),
+      clientPays: pays,
+      costBudget: budget,
+      cost,
     },
     attention: attentionItems(snap),
+    upcoming: upcoming.map(snap.summarizeEvent),
     campaigns: snap.campaigns
       .map(snap.summarizeCampaign)
       .sort((a, b) => (a.metrics.profitMargin ?? Infinity) - (b.metrics.profitMargin ?? Infinity)),

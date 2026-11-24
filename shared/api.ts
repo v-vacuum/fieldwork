@@ -159,14 +159,30 @@ export type CampaignDetail = CampaignSummary & {
 
 export type ClientMargin = { client_id: number; client_name: string; client_pays: number; cost: number; margin: number | null };
 
+/** An attention item split into the parts a list row needs. count is how many events one entry stands for. */
+export type AttentionEntry = AttentionItem & {
+  subject: string;
+  context: string;
+  note: string | null;
+  date: string | null;
+  event_id: number | null;
+  count: number;
+};
+
 export type Overview = {
+  today: string;
   kpis: {
     activeCampaigns: number;
     eventsThisWeek: number;
     budgetUtilization: number | null;
     profitMargin: number | null;
+    clientPays: number;
+    costBudget: number;
+    cost: number;
   };
-  attention: AttentionItem[];
+  attention: AttentionEntry[];
+  /** Live events from today through the next six days, in date and time order. */
+  upcoming: EventSummary[];
   campaigns: CampaignSummary[];
   clientMargins: ClientMargin[];
 };
