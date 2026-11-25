@@ -1167,19 +1167,6 @@ input[type="checkbox"]:disabled {
   background: var(--surface);
 }
 
-.intro-steps {
-  margin: 0;
-  padding-left: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-/* Charts measure their width after first paint; clipping stops that first frame from widening the page. */
-.chart {
-  overflow: hidden;
-}
-
 .nowrap {
   white-space: nowrap;
 }
