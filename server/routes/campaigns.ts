@@ -317,7 +317,7 @@ campaigns.post("/campaigns/:id/booking-requests", async (req, res) => {
   const cid = parse(id, req.params.id);
   const body = parse(z.object({ event_ids: z.array(id).optional() }), req.body ?? {});
   const today = await agencyToday();
-  const targets = body.event_ids?.length
+  const targets = body.event_ids
     ? await query<{ id: number }>(
         "select id from events where campaign_id = $1 and id = any($2) and status = any($3) and date >= $4",
         [cid, body.event_ids, BOOKABLE_STATUSES, today],
