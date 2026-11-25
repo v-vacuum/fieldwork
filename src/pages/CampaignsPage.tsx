@@ -2,7 +2,6 @@ import { useNavigate } from "react-router";
 import type { CampaignSummary, Client } from "../../shared/api.ts";
 import { CAMPAIGN_STATUSES, CAMPAIGN_STATUS_LABEL, GOAL_LABEL, PRIMARY_GOALS } from "../../shared/domain.ts";
 import { useApi } from "../api.ts";
-import { CampaignTable } from "../components.tsx";
 import { Button, ButtonLink } from "../ui/controls.tsx";
 import { LoadError, Loading, useSelection } from "../ui/data.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
@@ -12,6 +11,10 @@ import { PageHeader } from "../ui/layout.tsx";
 import { numberBounds, PERCENT_UNIT } from "../ui/RangeSlider.tsx";
 import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { CAMPAIGN_TONE } from "../ui/tones.ts";
+import { CampaignTable } from "./campaign/CampaignTable.tsx";
+import { byStatus } from "./campaign/order.ts";
+import { plural } from "./campaign/work.ts";
+import "./campaign/campaign.css";
 
 const PERCENT_STEP = 0.05;
 
@@ -74,7 +77,7 @@ export function CampaignsPage() {
 
   if (campaigns.isPending) return <Loading />;
   if (campaigns.error) return <LoadError error={campaigns.error} />;
-  const rows = filters.apply(campaigns.data);
+  const rows = filters.apply(campaigns.data).sort(byStatus);
   const count = selection.selected.size;
 
   return (
@@ -88,8 +91,8 @@ export function CampaignsPage() {
           </ButtonLink>
         }
       />
-      <FilterBar filters={filters} searchLabel="Search campaigns" count={`${rows.length} campaign${rows.length === 1 ? "" : "s"}`} />
-      <CampaignTable campaigns={rows} selection={selection} empty={campaigns.data.length === 0 ? "No campaigns yet." : "No campaigns match."} />
+      <FilterBar filters={filters} searchLabel="Search campaigns" count={plural(rows.length, "campaign")} />
+      <CampaignTable campaigns={rows} selection={selection} empty={campaigns.data.length === 0 ? "No campaigns yet" : "No campaigns match"} />
       <SelectionBar count={count} noun="campaign" onClear={selection.clear}>
         <Button variant="primary" disabled={count < 2} onClick={() => navigate(`/compare?ids=${[...selection.selected].join(",")}`)}>
           <CompareIcon aria-hidden="true" />

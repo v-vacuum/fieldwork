@@ -288,6 +288,13 @@ a {
   min-width: 0;
 }
 
+.page-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .section {
   display: flex;
   flex-direction: column;
@@ -725,6 +732,10 @@ input[type="checkbox"]:disabled {
   background: var(--fill);
 }
 
+.bar[data-tone] > span {
+  background: var(--tone-solid);
+}
+
 /* Dialogs: one element, two placements */
 
 .dialog {
@@ -1124,46 +1135,6 @@ input[type="checkbox"]:disabled {
 }
 
 .table-sticky th:first-child {
-  background: var(--surface);
-}
-
-.workflow {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background: var(--border);
-}
-
-.step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border-top: 3px solid transparent;
-  background: var(--bg);
-}
-
-.step[data-state="current"] {
-  border-top-color: var(--fill);
-}
-
-.step[data-state="upcoming"] .bold {
-  color: var(--text-muted);
-}
-
-.workflow-next {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border);
   background: var(--surface);
 }
 

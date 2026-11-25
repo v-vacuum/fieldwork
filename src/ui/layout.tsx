@@ -5,12 +5,15 @@ import { useLiveSearchParams } from "./searchParams.ts";
 
 export function PageHeader({
   title,
+  titleAction,
   eyebrow,
   back,
   meta,
   actions,
 }: {
   title: ReactNode;
+  /** A control right after the title, like a switcher. */
+  titleAction?: ReactNode;
   eyebrow?: ReactNode;
   /** The page one level up. Renders as a back button above the title. */
   back?: { to: LinkProps["to"]; label: string };
@@ -27,7 +30,14 @@ export function PageHeader({
           </Link>
         )}
         {eyebrow && <span className="small muted">{eyebrow}</span>}
-        <h1>{title}</h1>
+        {titleAction ? (
+          <div className="page-title">
+            <h1>{title}</h1>
+            {titleAction}
+          </div>
+        ) : (
+          <h1>{title}</h1>
+        )}
         {meta && <div className="row muted">{meta}</div>}
       </div>
       {actions && <div className="row no-print">{actions}</div>}

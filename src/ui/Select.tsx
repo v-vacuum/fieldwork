@@ -1,6 +1,6 @@
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Select as BaseSelect } from "@base-ui/react/select";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { cx } from "./cx.ts";
 import { CheckIcon, SearchIcon, SelectIcon } from "./icons.tsx";
 import { POPUP_POSITION, usePortalContainer } from "./portal.tsx";
@@ -215,12 +215,22 @@ function ComboboxSearch({ label }: { label: string }) {
   );
 }
 
-function ComboboxPopup<V extends OptionValue>({ searchLabel, firstPinned }: { searchLabel: string; firstPinned?: Option<V> }) {
+function ComboboxPopup<V extends OptionValue>({
+  searchLabel,
+  firstPinned,
+  align = "start",
+  className,
+}: {
+  searchLabel: string;
+  firstPinned?: Option<V>;
+  align?: "start" | "end";
+  className?: string;
+}) {
   const container = usePortalContainer();
   return (
     <BaseCombobox.Portal container={container}>
-      <BaseCombobox.Positioner {...POPUP_POSITION} align="start">
-        <BaseCombobox.Popup className="popup popup-combobox" aria-label={searchLabel}>
+      <BaseCombobox.Positioner {...POPUP_POSITION} align={align}>
+        <BaseCombobox.Popup className={cx("popup popup-combobox", className)} aria-label={searchLabel}>
           <ComboboxSearch label={searchLabel} />
           <ComboboxList firstPinned={firstPinned} />
         </BaseCombobox.Popup>
@@ -279,6 +289,46 @@ export function Combobox<V extends OptionValue>({
         <ComboboxPopup searchLabel={searchLabel} firstPinned={ordered.find((o) => o.pinned)} />
       </BaseCombobox.Root>
     </div>
+  );
+}
+
+/** A Combobox opened from a button of your own, for jumping between things rather than filling in a field. */
+export function ComboboxButton<V extends OptionValue>({
+  trigger,
+  options,
+  value,
+  onChange,
+  searchLabel,
+  align,
+  popupClassName,
+}: {
+  /** Must render a button. */
+  trigger: ReactElement;
+  options: readonly Option<V>[];
+  value: V | null;
+  onChange: (value: V) => void;
+  searchLabel: string;
+  align?: "start" | "end";
+  popupClassName?: string;
+}) {
+  const filter = useOptionFilter<V>();
+  const ordered = pinnedLast(options);
+  return (
+    <BaseCombobox.Root<Option<V>>
+      items={ordered}
+      filter={filter}
+      value={ordered.find((o) => o.value === value) ?? null}
+      onValueChange={(next) => {
+        if (next) onChange(next.value);
+      }}
+      isItemEqualToValue={sameOption}
+      itemToStringLabel={optionLabel}
+      itemToStringValue={optionValue}
+      autoHighlight
+    >
+      <BaseCombobox.Trigger render={trigger} />
+      <ComboboxPopup searchLabel={searchLabel} firstPinned={ordered.find((o) => o.pinned)} align={align} className={popupClassName} />
+    </BaseCombobox.Root>
   );
 }
 

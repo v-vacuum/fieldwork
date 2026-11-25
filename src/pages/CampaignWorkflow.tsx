@@ -1,133 +1,211 @@
-import type { ReactNode } from "react";
-import type { CampaignDetail } from "../../shared/api.ts";
-import { isLive } from "../../shared/domain.ts";
+import { Link, type LinkProps } from "react-router";
+import type { EventSummary } from "../../shared/api.ts";
+import { useEventHref } from "../components.tsx";
+import { day, timeRange } from "../format.ts";
 import { Button, ButtonLink } from "../ui/controls.tsx";
 import { Badge } from "../ui/data.tsx";
+import { CheckIcon, ChevronRightIcon, PlusIcon, UploadIcon } from "../ui/icons.tsx";
+import { type CampaignWork, plural, type Step, STEP_LABEL, type StepState, type Target, type Task } from "./campaign/work.ts";
 
-type StepState = "done" | "current" | "upcoming";
-
-type Step = {
-  title: string;
-  detail: string;
-  done: boolean;
-  /** What to do next when this is the current step. */
-  next: { label: string; to?: string; onClick?: () => void };
+export type WorkActions = {
+  importCsv: () => void;
+  addEvent: () => void;
+  book: (eventIds: number[]) => void;
+  complete: () => void;
+  completing: boolean;
+  /** Brings the event list into view after a link has filtered it. */
+  showEvents: () => void;
 };
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-/**
- * The campaign's progress through the core workflow, derived from its events.
- * The first unfinished step is "current" and offers the action that moves it forward.
- */
-export function campaignSteps(c: CampaignDetail, actions: { openImport: () => void; openBooking: () => void }): Step[] {
-  const live = c.events.filter((e) => isLive(e.status));
-  const count = (s: string) => live.filter((e) => e.status === s).length;
-  const unscheduled = count("unscheduled");
-  const requested = count("requested");
-  const declined = count("declined");
-  const confirmed = count("confirmed");
-  const needsResults = count("needs_results");
-  const complete = count("complete");
-  const unstaffed = live.filter((e) => e.status === "confirmed" && e.metrics.staffCount === 0);
-  const base = `/campaigns/${c.id}`;
-
-  return [
-    {
-      title: "Add events",
-      detail: live.length === 0 ? "No events yet" : `${live.length} of ${c.planned_event_count} planned`,
-      done: live.length > 0,
-      next: { label: "Import events from CSV", onClick: actions.openImport },
-    },
-    {
-      title: "Book locations",
-      detail:
-        live.length === 0
-          ? "Waiting for events"
-          : [
-              unscheduled && `${unscheduled} not requested`,
-              requested && `${requested} awaiting reply`,
-              declined && `${declined} declined`,
-            ]
-              .filter(Boolean)
-              .join(" · ") || "All locations confirmed",
-      done: live.length > 0 && unscheduled + requested + declined === 0,
-      next:
-        unscheduled > 0
-          ? { label: `Send ${plural(unscheduled, "booking request")}`, onClick: actions.openBooking }
-          : declined > 0
-            ? { label: `Reschedule ${plural(declined, "declined event")}`, to: `${base}?status=declined` }
-            : { label: "See who hasn't replied", to: `${base}?status=requested,no_response` },
-    },
-    {
-      title: "Staff events",
-      detail:
-        unstaffed.length > 0
-          ? `${unstaffed.length} confirmed without staff`
-          : confirmed + needsResults + complete > 0
-            ? "Every confirmed event has staff"
-            : "Starts once locations confirm",
-      done: confirmed + needsResults + complete > 0 && unstaffed.length === 0 && unscheduled + requested + declined === 0,
-      next: unstaffed.length > 0 ? { label: "Assign staff", to: `${base}?event=${unstaffed[0].id}` } : { label: "Review events", to: base },
-    },
-    {
-      title: "Close out",
-      detail: needsResults > 0 ? `${needsResults} need results · ${complete} complete` : `${complete} of ${live.length} complete`,
-      done: live.length > 0 && complete === live.length,
-      next:
-        needsResults > 0
-          ? { label: `Enter results for ${plural(needsResults, "event")}`, to: `/close-out?campaign=${c.id}` }
-          : { label: "Results open after each event ends", to: base },
-    },
-    {
-      title: "Report",
-      detail: complete > 0 ? "Ready to share, any time" : "Available once results are in",
-      done: false,
-      next: { label: "Open the client report", to: `${base}?tab=report` },
-    },
-  ];
-}
-
-export function CampaignWorkflow({ steps }: { steps: Step[] }) {
-  const currentIndex = steps.findIndex((s) => !s.done);
-  const stateOf = (i: number): StepState => (steps[i].done ? "done" : i === currentIndex ? "current" : "upcoming");
-  const current = steps[currentIndex];
+/** What to do next on a campaign: one leading task, the others below it, and how far along each step is. */
+export function CampaignWorkflow({ work, actions }: { work: CampaignWork; actions: WorkActions }) {
+  const [lead, ...rest] = work.tasks;
   return (
-    <section className="workflow no-print" aria-label="Campaign progress">
-      <ol className="steps">
-        {steps.map((s, i) => (
-          <li key={s.title} className="step" data-state={stateOf(i)} aria-current={stateOf(i) === "current" ? "step" : undefined}>
-            <span className="small muted">
-              Step {i + 1} {stateOf(i) === "done" && "· Done"}
-            </span>
-            <span className="bold">{s.title}</span>
-            <span className="small muted">{s.detail}</span>
-          </li>
-        ))}
-      </ol>
-      {current && (
-        <div className="spread workflow-next">
-          <span>
-            <Badge tone="strong">Next</Badge> {current.title}: {current.detail.toLowerCase()}
-          </span>
-          <NextAction next={current.next} />
-        </div>
+    <section className="camp-next no-print" aria-labelledby="camp-next-title">
+      {lead ? <Lead task={lead} actions={actions} /> : <Idle work={work} />}
+      {rest.length > 0 && (
+        <ul className="camp-tasks" aria-label="Also to do">
+          {rest.map((t) => (
+            <li key={t.id}>
+              <TaskRow task={t} actions={actions} />
+            </li>
+          ))}
+        </ul>
       )}
+      <Steps steps={work.steps} onShowEvents={actions.showEvents} />
     </section>
   );
 }
 
-function NextAction({ next }: { next: Step["next"] }): ReactNode {
-  if (next.onClick) {
+function Lead({ task, actions }: { task: Task; actions: WorkActions }) {
+  return (
+    <div className="camp-lead">
+      <div className="camp-lead-text">
+        <Badge tone="strong">Next</Badge>
+        <h2 id="camp-next-title" className="camp-lead-title">
+          {task.title}
+        </h2>
+        {task.note && <span className="muted">{task.note}</span>}
+      </div>
+      <div className="camp-lead-actions">
+        <LeadActions task={task} actions={actions} />
+      </div>
+    </div>
+  );
+}
+
+function LeadActions({ task, actions }: { task: Task; actions: WorkActions }) {
+  const link = useTargetLink(task.target, actions);
+  if (task.target.kind === "add") {
     return (
-      <Button variant="primary" onClick={next.onClick}>
-        {next.label}
-      </Button>
+      <>
+        <Button onClick={actions.addEvent}>
+          <PlusIcon aria-hidden="true" />
+          Add event
+        </Button>
+        <Button variant="primary" onClick={actions.importCsv}>
+          <UploadIcon aria-hidden="true" />
+          Import CSV
+        </Button>
+      </>
     );
   }
   return (
-    <ButtonLink variant="primary" to={next.to!}>
-      {next.label}
-    </ButtonLink>
+    <>
+      {task.id === "report" && (
+        <Button disabled={actions.completing} onClick={actions.complete}>
+          Mark as completed
+        </Button>
+      )}
+      {link ? (
+        <ButtonLink variant="primary" {...link}>
+          {task.action}
+        </ButtonLink>
+      ) : (
+        <Button variant="primary" onClick={() => runTarget(task.target, actions)}>
+          {task.action}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function TaskRow({ task, actions }: { task: Task; actions: WorkActions }) {
+  const link = useTargetLink(task.target, actions);
+  const content = (
+    <>
+      <span className="dot" data-tone={task.tone} aria-hidden="true" />
+      <span className="camp-task-text">
+        <span className="bold">{task.title}</span>
+        {task.note && <span className="small muted">{task.note}</span>}
+      </span>
+      <span className="camp-task-action">
+        {task.action}
+        <ChevronRightIcon aria-hidden="true" />
+      </span>
+    </>
+  );
+  if (link) {
+    return (
+      <Link className="camp-task" {...link}>
+        {content}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" className="camp-task" onClick={() => runTarget(task.target, actions)}>
+      {content}
+    </button>
+  );
+}
+
+/** Targets with an address are links, so they open in a new tab and survive a reload. The rest open a dialog. */
+function useTargetLink(target: Target, actions: WorkActions): Pick<LinkProps, "to" | "onClick"> | null {
+  const eventHref = useEventHref();
+  switch (target.kind) {
+    case "event":
+      return { to: eventHref(target.id) };
+    case "filter":
+      return { to: { search: target.search }, onClick: actions.showEvents };
+    case "page":
+      return { to: target.to };
+    case "add":
+    case "book":
+      return null;
+    default: {
+      const exhaustive: never = target;
+      return exhaustive;
+    }
+  }
+}
+
+function runTarget(target: Target, actions: WorkActions) {
+  if (target.kind === "book") actions.book(target.eventIds);
+  if (target.kind === "add") actions.addEvent();
+}
+
+/** Nothing to act on: says what's being waited for, with no button competing for attention. */
+function Idle({ work }: { work: CampaignWork }) {
+  const waiting = work.awaitingReply > 0 ? `Waiting on ${plural(work.awaitingReply, "store")} to reply` : null;
+  return (
+    <div className="camp-lead">
+      <div className="camp-lead-text">
+        <h2 id="camp-next-title" className="camp-lead-title">
+          {work.finished ? "Campaign completed" : "Nothing to do right now"}
+        </h2>
+        {waiting && <span className="muted">{waiting}</span>}
+        {work.nextEvent && <NextEvent event={work.nextEvent} />}
+      </div>
+      {work.finished && (
+        <div className="camp-lead-actions">
+          <ButtonLink to="?tab=report">Open report</ButtonLink>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NextEvent({ event: e }: { event: EventSummary }) {
+  const eventHref = useEventHref();
+  return (
+    <span className="muted">
+      Next event:{" "}
+      <Link to={eventHref(e.id)}>
+        {e.location_name}, {day(e.date)} {timeRange(e.start_time, e.end_time)}
+      </Link>
+    </span>
+  );
+}
+
+const STATE_LABEL: Record<StepState, string> = {
+  done: "Done",
+  work: "To do",
+  partial: "In progress",
+  todo: "Not started",
+};
+
+function Steps({ steps, onShowEvents }: { steps: Step[]; onShowEvents: () => void }) {
+  return (
+    <nav aria-label="Progress">
+      <ol className="camp-steps">
+        {steps.map((s) => (
+          <li key={s.id} className="camp-step" data-state={s.state}>
+            <span className="camp-step-mark" aria-hidden="true">
+              {s.state === "done" && <CheckIcon />}
+            </span>
+            <span className="camp-step-text">
+              <Link className="camp-step-link" to={{ search: s.search }} onClick={s.id === "report" ? undefined : onShowEvents}>
+                {STEP_LABEL[s.id]}
+              </Link>
+              <span className="small muted tabular">
+                <span className="sr-only">{STATE_LABEL[s.state]} </span>
+                {s.progress || STATE_LABEL[s.state]}
+                {s.state === "work" && s.count > 0 && <span className="camp-step-count"> · {s.count} to do</span>}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }

@@ -243,11 +243,20 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }
 
-/** A horizontal meter for a 0–1 share; values above 1 fill the bar. */
-export function Meter({ value, label }: { value: number | null; label: string }) {
+/** A horizontal meter for a 0–1 share; values above 1 fill the bar. A tone recolours the fill, for shares that have gone wrong. */
+export function Meter({ value, label, tone }: { value: number | null; label: string; tone?: Tone }) {
   const clamped = Math.max(0, Math.min(1, value ?? 0));
   return (
-    <div className="bar" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((value ?? 0) * 100)}>
+    <div
+      className="bar"
+      data-tone={tone}
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(clamped * 100)}
+      aria-valuetext={`${Math.round((value ?? 0) * 100)}%`}
+    >
       <span style={{ width: `${clamped * 100}%` }} />
     </div>
   );
