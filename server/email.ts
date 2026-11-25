@@ -50,7 +50,10 @@ export async function eventContext(eventId: number) {
 }
 
 const icsDate = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const icsText = (s: string) => s.replace(/[\\;,]/g, (m) => `\\${m}`).replace(/\n/g, "\\n");
+const icsText = (s: string) => s.replace(/[\\;,]/g, (m) => `\\${m}`).replace(/\r\n|[\r\n]/g, "\\n");
+/** Parameter values have no escapes: they're quoted, and quotes and control characters can't appear in them. */
+const icsParam = (s: string) => `"${s.replace(/"/g, "'").replace(/\p{Cc}+/gu, " ")}"`;
+const icsMailto = (address: string) => `mailto:${address.replace(/[\s\p{Cc}]/gu, "")}`;
 
 export function buildIcs(ctx: EventContext, method: "REQUEST" | "CANCEL" | "PUBLISH") {
   return [
@@ -62,8 +65,8 @@ export function buildIcs(ctx: EventContext, method: "REQUEST" | "CANCEL" | "PUBL
     `UID:event-${ctx.id}@fieldwork`,
     `SEQUENCE:${ctx.ics_sequence}`,
     `DTSTAMP:${icsDate(new Date())}`,
-    ...(ctx.reply_email ? [`ORGANIZER;CN=${icsText(ctx.agency_name)}:mailto:${ctx.reply_email}`] : []),
-    ...(ctx.contact_email ? [`ATTENDEE;CN=${icsText(ctx.contact_name || ctx.location_name)};RSVP=FALSE:mailto:${ctx.contact_email}`] : []),
+    ...(ctx.reply_email ? [`ORGANIZER;CN=${icsParam(ctx.agency_name)}:${icsMailto(ctx.reply_email)}`] : []),
+    ...(ctx.contact_email ? [`ATTENDEE;CN=${icsParam(ctx.contact_name || ctx.location_name)};RSVP=FALSE:${icsMailto(ctx.contact_email)}`] : []),
     `DTSTART:${icsDate(ctx.starts_utc)}`,
     `DTEND:${icsDate(ctx.ends_utc)}`,
     `SUMMARY:${icsText(`${ctx.client_name} activation — ${ctx.location_name}`)}`,
