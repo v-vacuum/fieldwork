@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { AttentionEntry } from "../../../shared/api.ts";
 import { ATTENTION_LABEL, type AttentionKind } from "../../../shared/domain.ts";
 import { day } from "../../format.ts";
-import { Badge } from "../../ui/data.tsx";
+import { AttentionBadge } from "../../ui/data.tsx";
 import { daysBetween, relativeDay } from "./dates.ts";
 import { ChevronIcon } from "./icons.tsx";
 
@@ -56,7 +56,6 @@ function groupByKind(items: AttentionEntry[], today: string): Group[] {
     .sort((a, b) => (soonest(a) === soonest(b) ? 0 : soonest(a) - soonest(b)));
 }
 
-
 export function AttentionList({ items, today }: { items: AttentionEntry[]; today: string }) {
   const [picked, setPicked] = useState<AttentionKind | null>(null);
   if (items.length === 0) return <p className="tile-empty">Nothing needs attention.</p>;
@@ -69,12 +68,12 @@ export function AttentionList({ items, today }: { items: AttentionEntry[]; today
     <>
       {long && (
         <div className="attention-filter" role="group" aria-label="Show">
-          <button type="button" className="chip" aria-pressed={!only} onClick={() => setPicked(null)}>
-            All <span className="chip-count">{attentionCount(items)}</span>
+          <button type="button" className="tile-chip" aria-pressed={!only} onClick={() => setPicked(null)}>
+            All <span className="tile-chip-count">{attentionCount(items)}</span>
           </button>
           {groups.map((g) => (
-            <button key={g.kind} type="button" className="chip" aria-pressed={only?.kind === g.kind} onClick={() => setPicked(g.kind)}>
-              {KIND_ACTION[g.kind]} <span className="chip-count">{g.total}</span>
+            <button key={g.kind} type="button" className="tile-chip" aria-pressed={only?.kind === g.kind} onClick={() => setPicked(g.kind)}>
+              {KIND_ACTION[g.kind]} <span className="tile-chip-count">{g.total}</span>
             </button>
           ))}
         </div>
@@ -85,7 +84,7 @@ export function AttentionList({ items, today }: { items: AttentionEntry[]; today
         return (
           <section key={g.kind} className="attention-group" aria-label={`${ATTENTION_LABEL[g.kind]}, ${g.total}`}>
             <div className="attention-kind">
-              <KindBadge kind={g.kind} />
+              <AttentionBadge kind={g.kind} />
               <span className="tile-count">{g.total}</span>
             </div>
             <ul className="rows">
@@ -114,7 +113,7 @@ function AttentionRow({ item, today }: { item: AttentionEntry; today: string }) 
   const to = item.event_id == null ? item.href : { search: `?event=${item.event_id}` };
   const soon = item.date != null && urgency(today, item.date) <= SOON_DAYS;
   return (
-    <Link to={to} className="row-link attention-row">
+    <Link to={to} className="tile-link attention-row">
       <span className="row-main">
         <span className="row-title">{item.subject}</span>
         <span className="row-sub">{[item.note, item.context].filter(Boolean).join(" · ")}</span>
@@ -131,8 +130,4 @@ function AttentionRow({ item, today }: { item: AttentionEntry; today: string }) 
       </span>
     </Link>
   );
-}
-
-function KindBadge({ kind }: { kind: AttentionKind }) {
-  return <Badge tone={kind === "declined" || kind === "campaign_overspend" ? "strong" : "default"}>{ATTENTION_LABEL[kind]}</Badge>;
 }

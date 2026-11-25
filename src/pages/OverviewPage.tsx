@@ -45,7 +45,7 @@ function Dashboard({ overview: o }: { overview: Overview }) {
     upcoming: {
       title: "Next 7 days",
       count: o.upcoming.length,
-      action: <Link to="/events">All events</Link>,
+      action: <Link to="/calendar">All events</Link>,
       body: <UpcomingList events={o.upcoming} today={o.today} />,
     },
     active: {

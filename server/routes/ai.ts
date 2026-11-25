@@ -15,9 +15,9 @@ Be brief: lead with the answer and the relevant numbers (CAD, rounded sensibly),
 Link the source page for anything you cite with a Markdown link using these paths only:
 - campaign: /campaigns/{id}
 - event: /campaigns/{campaign_id}?event={id}
-- location: /locations/{id}
+- location: /stores/{id}
 - staff page: /staff
-- events needing results: /events?status=needs_results
+- events needing results: /close-out
 A KPI with no data is "—". Never compute ROI; attendance, samples and impressions are not revenue.
 If the data doesn't answer the question, say so.`;
 

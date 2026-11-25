@@ -45,13 +45,6 @@ export const CloseIcon = () => (
   </Icon>
 );
 
-export const SearchIcon = () => (
-  <Icon>
-    <circle cx="7" cy="7" r="4.5" />
-    <path d="m10.5 10.5 3 3" />
-  </Icon>
-);
-
 export const MailIcon = () => (
   <Icon>
     <path d="M2 3.5h12v9H2zM2 4l6 4.5L14 4" />

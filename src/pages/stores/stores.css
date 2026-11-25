@@ -16,21 +16,7 @@
 }
 
 .stores-search {
-  position: relative;
   flex: 0 1 380px;
-}
-
-.stores-search .store-icon {
-  position: absolute;
-  inset-inline-start: var(--space-2);
-  top: 50%;
-  translate: 0 -50%;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.stores-search .control {
-  padding-inline-start: calc(var(--space-2) * 2 + 16px);
 }
 
 .store-icon {
@@ -156,6 +142,7 @@
 
 .store-flag {
   display: inline-flex;
+  color: var(--tone-amber-text);
   align-items: center;
   gap: var(--space-1);
   font-weight: var(--weight-bold);
@@ -543,7 +530,7 @@
   gap: var(--space-3);
   margin-top: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-inline-start: 3px solid var(--fill);
+  border-inline-start: 3px solid var(--tone-amber-solid);
   background: var(--surface);
 }
 

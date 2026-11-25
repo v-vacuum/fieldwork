@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { LocationSummary } from "../../../shared/api.ts";
 import { isLive } from "../../../shared/domain.ts";
 import { useApi } from "../../api.ts";
@@ -32,7 +32,7 @@ export function StorePage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to={STORES_PATH}>Stores</Link>}
+        back={{ to: STORES_PATH, label: "Stores" }}
         title={l.name}
         meta={[l.address, l.city].filter(Boolean).join(", ")}
         actions={<Button onClick={() => setEditing("details")}>Edit</Button>}
@@ -84,10 +84,10 @@ export function StorePage() {
         <Stat label="Leads" value={num(results.leads)} />
       </Stats>
       <Section title={`Upcoming (${upcoming.length})`}>
-        <EventTable events={upcoming} showCampaign empty="No upcoming events here." />
+        <EventTable events={upcoming} showCampaign hideStore empty="No upcoming events here." />
       </Section>
       <Section title={`Past (${past.length})`}>
-        <EventTable events={past} showCampaign empty="No past events here." />
+        <EventTable events={past} showCampaign hideStore empty="No past events here." />
       </Section>
       {editing && <StoreDialog store={l} focusEmail={editing === "email"} onClose={() => setEditing(null)} />}
     </>

@@ -21,13 +21,13 @@ export function UpcomingList({ events, today }: { events: EventSummary[]; today:
           .filter((e) => e.date === date)
           .map((e) => (
             <li key={e.id}>
-              <Link to={{ search: `?event=${e.id}` }} className="row-link upcoming-row">
+              <Link to={{ search: `?event=${e.id}` }} className="tile-link upcoming-row">
                 <span className="upcoming-time">{timeRange(e.start_time, e.end_time)}</span>
                 <span className="row-main">
                   <span className="row-title">{e.location_name}</span>
                   <span className="row-sub">{e.campaign_name}</span>
                 </span>
-                <EventStatusBadge status={e.status} />
+                <EventStatusBadge event={e} />
               </Link>
             </li>
           ))}

@@ -22,7 +22,7 @@ export function CampaignList({ campaigns }: { campaigns: CampaignSummary[] }) {
       <ul className="rows">
         {rows.map((c) => (
           <li key={c.id}>
-            <Link to={`/campaigns/${c.id}`} className="row-link campaign-row">
+            <Link to={`/campaigns/${c.id}`} className="tile-link campaign-row">
               <span className="row-main">
                 <span className="row-title">{c.name}</span>
                 <span className="row-sub">{c.client_name}</span>

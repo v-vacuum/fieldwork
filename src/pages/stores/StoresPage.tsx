@@ -1,11 +1,11 @@
 import { useDeferredValue, useRef, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "react-router";
 import type { LocationListItem } from "../../../shared/api.ts";
 import { useApi } from "../../api.ts";
 import { Button } from "../../ui/controls.tsx";
 import { Empty, LoadError, Loading } from "../../ui/data.tsx";
 import { PageHeader } from "../../ui/layout.tsx";
-import { SearchIcon } from "./icons.tsx";
+import { SearchInput } from "../../ui/SearchInput.tsx";
+import { useLiveSearchParams } from "../../ui/searchParams.ts";
 import { MapSlot, StoresMap } from "./MapSlot.tsx";
 import { PinShape } from "./Pin.tsx";
 import { placeOf } from "./places.ts";
@@ -82,7 +82,7 @@ export function StoresPage() {
 }
 
 function StoreBrowser({ all }: { all: LocationListItem[] }) {
-  const [params, setParams] = useSearchParams();
+  const [params, update] = useLiveSearchParams();
   const [search, setSearch] = useState(params.get(PARAM.search) ?? "");
   const [activeId, setActiveId] = useState<number | null>(null);
   const [view, setView] = useState<View>("list");
@@ -94,15 +94,13 @@ function StoreBrowser({ all }: { all: LocationListItem[] }) {
 
   const filter = FILTERS.find((f) => f === params.get(PARAM.filter)) ?? null;
   const change = (changes: Partial<Record<keyof typeof PARAM, string | null>>) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
+    update(
+      (next) => {
         for (const key of PARAM_KEYS) {
           const value = changes[key];
           if (value) next.set(PARAM[key], value);
           else if (value !== undefined) next.delete(PARAM[key]);
         }
-        return next;
       },
       { replace: true },
     );
@@ -138,17 +136,9 @@ function StoreBrowser({ all }: { all: LocationListItem[] }) {
   return (
     <div className="stores">
       <div className="stores-bar">
-        <label className="stores-search">
-          <span className="sr-only">Search stores</span>
-          <SearchIcon />
-          <input
-            className="control"
-            type="search"
-            placeholder="Search stores"
-            value={search}
-            onChange={(e) => searchFor(e.target.value)}
-          />
-        </label>
+        <div className="stores-search">
+          <SearchInput label="Search stores" value={search} onChange={searchFor} />
+        </div>
         {narrow && (
           <div className="stores-view" role="group" aria-label="View">
             {VIEWS.map((v) => (
