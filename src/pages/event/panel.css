@@ -1,0 +1,451 @@
+/* The event side panel. One column, read top to bottom: what it is, what to do, facts, then working sections. */
+
+.panel-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1) var(--space-3);
+}
+
+.panel-header > span {
+  grid-column: 1 / -1;
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.panel-store {
+  font-size: var(--size-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.panel-when {
+  font-size: var(--size-lg);
+}
+
+/* Lines up with the dialog's close button. */
+.panel-more {
+  flex: none;
+  margin-block: calc(-1 * var(--space-1));
+}
+
+/* Level with the header's own padding, so the first block doesn't crowd the line above it. */
+.dialog-body:has(> .panel-facts) {
+  padding-top: var(--space-5);
+}
+
+/* What to do now */
+
+.panel-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: 1px solid var(--tone-border);
+  border-radius: var(--radius-popup);
+  background: var(--tone-bg);
+}
+
+.panel-next[data-tone="outline"] {
+  background: var(--surface);
+}
+
+.panel-next[data-step="ready"] {
+  padding-block: var(--space-3);
+}
+
+.panel-next-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.panel-next h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-lg);
+  text-wrap: balance;
+}
+
+.panel-results-title {
+  font-size: var(--size-lg);
+}
+
+:is(.panel-next h3, .panel-results-title, .panel-calendar):focus-visible {
+  outline: 0;
+}
+
+.panel-next-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.panel-next .button[data-variant="ghost"]:hover {
+  background: var(--bg);
+}
+
+/* Facts */
+
+.panel-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.panel-fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-5) var(--space-6);
+  margin: 0;
+}
+
+.panel-fact dt {
+  margin-bottom: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--size-sm);
+}
+
+.panel-fact dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.panel-fact .bar {
+  align-self: stretch;
+  margin-block: var(--space-1);
+}
+
+.panel-fact[data-over] .bar > span {
+  background: var(--tone-solid);
+}
+
+.panel-cost {
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.panel-contact:hover {
+  text-decoration: underline;
+}
+
+.panel-contact > .lucide {
+  color: var(--text-muted);
+}
+
+.panel-problem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--tone-text);
+  font-weight: var(--weight-bold);
+}
+
+.panel-calendar,
+.panel-meet-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.panel-meet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Working sections */
+
+.panel-sections {
+  border-top: 1px solid var(--border);
+}
+
+.panel-section {
+  border-bottom: 1px solid var(--border);
+  scroll-margin-top: var(--space-2);
+}
+
+/* The bleed gives the hover shape room without moving the text off the panel's edge. */
+.panel-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: calc(100% + 2 * var(--space-2));
+  min-height: 48px;
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.panel-section-toggle:hover {
+  background: var(--hover);
+}
+
+.panel-section-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Lines the chevron's stroke, not its box, up with the panel's edge. */
+.panel-section-toggle > .lucide {
+  margin-inline-start: -5px;
+  color: var(--text-muted);
+}
+
+.panel-section-toggle[aria-expanded="true"] > .lucide {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-section-toggle > .lucide {
+    transition: rotate 120ms var(--ease-out);
+  }
+}
+
+.panel-section-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-weight: var(--weight);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-section-body {
+  padding: var(--space-2) 0 var(--space-5);
+}
+
+.panel-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.panel-table :is(th, td) {
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  text-align: start;
+  font-weight: var(--weight);
+  vertical-align: middle;
+}
+
+.panel-table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.panel-table thead th {
+  padding-block: 0;
+  color: var(--text-muted);
+  font-size: var(--size-sm);
+}
+
+.panel-table :is(th, td).num {
+  width: 1px;
+  text-align: end;
+}
+
+.panel-table .panel-table-note td {
+  padding-block: 0 var(--space-2);
+}
+
+.panel-table-action {
+  width: 1px;
+}
+
+.panel-hours {
+  width: 64px;
+}
+
+.panel-cell-error {
+  display: block;
+}
+
+.panel-assign,
+.panel-expense,
+.panel-schedule {
+  display: grid;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.panel-assign {
+  grid-template-columns: minmax(0, 1fr) 72px auto;
+}
+
+.panel-expense {
+  grid-template-columns: 120px 112px minmax(0, 1fr) auto;
+}
+
+.panel-schedule {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.panel-budget {
+  max-width: 200px;
+}
+
+/* Puts the button beside the controls, below their labels, however tall an error makes the row. */
+.panel-assign > .button,
+.panel-expense > .button {
+  margin-top: calc(1.45 * var(--size-sm) + var(--space-1));
+}
+
+:is(.panel-assign, .panel-expense) > [role="alert"] {
+  grid-column: 1 / -1;
+}
+
+.panel-list,
+.panel-history {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-list > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.panel-list-main {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-history {
+  gap: var(--space-3);
+}
+
+.panel-history > li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.panel-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.panel-results dt {
+  color: var(--text-muted);
+  font-size: var(--size-sm);
+}
+
+.panel-results dd {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.panel-result-value {
+  font-size: var(--size-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-results [data-primary] .panel-result-value {
+  font-weight: var(--weight-bold);
+}
+
+.panel-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.panel-callout {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.panel-danger {
+  border-color: var(--tone-red-text);
+  background: var(--tone-red-text);
+  color: var(--bg);
+}
+
+.panel-danger:hover {
+  background: var(--tone-red-text);
+  opacity: 0.88;
+}
+
+.panel-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: panel-spin 800ms linear infinite;
+}
+
+@keyframes panel-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-spinner {
+    animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .panel-next {
+    padding-inline: var(--space-4);
+  }
+
+  .panel-expense {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panel-expense > .field:nth-of-type(3) {
+    grid-column: 1 / -1;
+  }
+
+  .panel-expense > .button {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 0;
+  }
+
+  .panel-schedule {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panel-date {
+    grid-column: 1 / -1;
+  }
+
+  .panel-budget {
+    max-width: none;
+  }
+}
