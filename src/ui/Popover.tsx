@@ -41,6 +41,8 @@ type MenuEntry = { label: string; icon?: ReactNode };
 export type MenuItem =
   | (MenuEntry & { kind: "action"; onSelect: () => void; disabled?: boolean; tone?: "danger" })
   | (MenuEntry & { kind: "link"; to: LinkProps["to"] })
+  /** Another site, opened in a new tab, or a file when `download` is set. */
+  | (MenuEntry & { kind: "external"; href: string; download?: boolean })
   | { kind: "separator" };
 
 /** A dropdown of actions and links. `trigger` must render a button. */
@@ -69,6 +71,19 @@ export function Menu({ trigger, items, align = "end" }: { trigger: ReactElement;
                 case "link":
                   return (
                     <BaseMenu.LinkItem key={i} className="option" closeOnClick render={<Link to={item.to} />}>
+                      {item.icon}
+                      <span className="option-label">{item.label}</span>
+                    </BaseMenu.LinkItem>
+                  );
+                case "external":
+                  return (
+                    <BaseMenu.LinkItem
+                      key={i}
+                      className="option"
+                      closeOnClick
+                      href={item.href}
+                      {...(item.download ? { download: true } : { target: "_blank", rel: "noopener noreferrer" })}
+                    >
                       {item.icon}
                       <span className="option-label">{item.label}</span>
                     </BaseMenu.LinkItem>
