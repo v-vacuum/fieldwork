@@ -38,6 +38,9 @@ create table if not exists locations (
   contact_email text not null default '',
   contact_phone text not null default ''
 );
+alter table locations add column if not exists lat double precision check (lat between -90 and 90);
+alter table locations add column if not exists lng double precision check (lng between -180 and 180)
+  constraint locations_coordinates_paired check ((lat is null) = (lng is null));
 create unique index if not exists locations_identity on locations (lower(name), lower(address), lower(city));
 
 create table if not exists events (

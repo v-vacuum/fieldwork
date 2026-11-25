@@ -17,22 +17,22 @@ const addDays = (date: string, days: number) => {
 };
 
 const STORES = [
-  ["Prairie Fresh", "Kensington", "1120 Kensington Rd NW", "Calgary"],
-  ["Prairie Fresh", "Signal Hill", "5570 Signal Hill Ctr SW", "Calgary"],
-  ["Riverbend Market", "Inglewood", "1402 9 Ave SE", "Calgary"],
-  ["Riverbend Market", "Crowfoot", "600 Crowfoot Cres NW", "Calgary"],
-  ["Summit Foods", "Marda Loop", "2020 33 Ave SW", "Calgary"],
-  ["Summit Foods", "Seton", "19489 Seton Cres SE", "Calgary"],
-  ["Maple Grocer", "Beltline", "1035 12 Ave SW", "Calgary"],
-  ["Maple Grocer", "Tuscany", "11300 Tuscany Blvd NW", "Calgary"],
-  ["Prairie Fresh", "Whyte Ave", "8210 104 St NW", "Edmonton"],
-  ["Prairie Fresh", "Windermere", "6155 Currents Dr NW", "Edmonton"],
-  ["Riverbend Market", "Oliver", "11730 Jasper Ave", "Edmonton"],
-  ["Summit Foods", "Terwillegar", "14315 Terwillegar Dr NW", "Edmonton"],
-  ["Maple Grocer", "Downtown", "10150 104 St NW", "Edmonton"],
-  ["Summit Foods", "Gaetz", "4910 Gaetz Ave", "Red Deer"],
-  ["Maple Grocer", "Southpoint", "3305 Mayor Magrath Dr S", "Lethbridge"],
-  ["Riverbend Market", "Bow Valley", "700 Bow Valley Trail", "Canmore"],
+  ["Prairie Fresh", "Kensington", "1120 Kensington Rd NW", "Calgary", 51.053, -114.0865],
+  ["Prairie Fresh", "Signal Hill", "5570 Signal Hill Ctr SW", "Calgary", 51.0185, -114.1755],
+  ["Riverbend Market", "Inglewood", "1402 9 Ave SE", "Calgary", 51.0412, -114.0265],
+  ["Riverbend Market", "Crowfoot", "600 Crowfoot Cres NW", "Calgary", 51.1225, -114.205],
+  ["Summit Foods", "Marda Loop", "2020 33 Ave SW", "Calgary", 51.0243, -114.1085],
+  ["Summit Foods", "Seton", "19489 Seton Cres SE", "Calgary", 50.8815, -113.9525],
+  ["Maple Grocer", "Beltline", "1035 12 Ave SW", "Calgary", 51.042, -114.086],
+  ["Maple Grocer", "Tuscany", "11300 Tuscany Blvd NW", "Calgary", 51.127, -114.252],
+  ["Prairie Fresh", "Whyte Ave", "8210 104 St NW", "Edmonton", 53.5187, -113.4968],
+  ["Prairie Fresh", "Windermere", "6155 Currents Dr NW", "Edmonton", 53.435, -113.608],
+  ["Riverbend Market", "Oliver", "11730 Jasper Ave", "Edmonton", 53.5415, -113.5235],
+  ["Summit Foods", "Terwillegar", "14315 Terwillegar Dr NW", "Edmonton", 53.447, -113.579],
+  ["Maple Grocer", "Downtown", "10150 104 St NW", "Edmonton", 53.5418, -113.499],
+  ["Summit Foods", "Gaetz", "4910 Gaetz Ave", "Red Deer", 52.27, -113.8125],
+  ["Maple Grocer", "Southpoint", "3305 Mayor Magrath Dr S", "Lethbridge", 49.664, -112.797],
+  ["Riverbend Market", "Bow Valley", "700 Bow Valley Trail", "Canmore", 51.0915, -115.356],
 ] as const;
 
 const CONTACTS = ["Priya Natarajan", "Marcus Bell", "Hannah Ostrowski", "Diego Ramos", "Aiko Tanaka", "Sam Okafor", "Lena Fischer", "Owen Clarke"];
@@ -71,10 +71,10 @@ async function seedData() {
   const today = await agencyToday();
 
   const locationIds: number[] = [];
-  for (const [i, [brand, branch, address, city]] of STORES.entries()) {
+  for (const [i, [brand, branch, address, city, lat, lng]] of STORES.entries()) {
     const contact = CONTACTS[i % CONTACTS.length];
     const row = await one<{ id: number }>(
-      "insert into locations (name, address, city, contact_name, contact_email, contact_phone) values ($1, $2, $3, $4, $5, $6) returning id",
+      "insert into locations (name, address, city, contact_name, contact_email, contact_phone, lat, lng) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id",
       [
         `${brand} ${branch}`,
         address,
@@ -82,6 +82,8 @@ async function seedData() {
         contact,
         `${contact.split(" ")[0].toLowerCase()}.${branch.toLowerCase().replace(/\s+/g, "")}@example.com`,
         i % 3 === 0 ? "" : `403-555-${String(1000 + i * 37).slice(-4)}`,
+        lat,
+        lng,
       ],
     );
     locationIds.push(row!.id);

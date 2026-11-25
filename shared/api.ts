@@ -39,6 +39,15 @@ export type Location = {
   contact_name: string;
   contact_email: string;
   contact_phone: string;
+  /** Set together or not at all. Missing until someone places the store on the map. */
+  lat?: number | null;
+  lng?: number | null;
+};
+
+export type LocationListItem = Location & {
+  event_count: number;
+  upcoming_count: number;
+  next_event: (Pick<EventRow, "id" | "date" | "start_time" | "end_time"> & { campaign_name: string }) | null;
 };
 
 export type EventRow = {

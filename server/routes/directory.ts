@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { Agency, EmailRecord, LocationSummary, StaffSummary } from "../../shared/api.ts";
+import type { Agency, EmailRecord, LocationListItem, LocationSummary, StaffSummary } from "../../shared/api.ts";
 import { isLive } from "../../shared/domain.ts";
 import { one, query } from "../db.ts";
 import { amount, id, notFound, parse } from "../http.ts";
@@ -12,28 +12,66 @@ directory.get("/clients", async (_req, res) => {
   res.json(await query("select * from clients order by name"));
 });
 
-const locationFields = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  address: z.string().trim().default(""),
-  city: z.string().trim().default(""),
-  contact_name: z.string().trim().default(""),
-  contact_email: z.string().trim().default(""),
-  contact_phone: z.string().trim().default(""),
-});
+const locationName = z.string().trim().min(1, "Name is required");
+const text = z.string().trim();
+const coordinate = (limit: number) => {
+  const message = `Must be between -${limit} and ${limit}`;
+  return z.number("Must be a number").min(-limit, message).max(limit, message).nullish();
+};
+const coordinates = { lat: coordinate(90), lng: coordinate(180) };
+
+/** A lone latitude or longitude can't be placed: send two numbers, two nulls, or neither. */
+const paired = (b: { lat?: number | null; lng?: number | null }) =>
+  (b.lat === undefined) === (b.lng === undefined) && (b.lat === null) === (b.lng === null);
+const UNPAIRED_MESSAGE = "Send latitude and longitude together.";
+
+const newLocation = z
+  .object({
+    name: locationName,
+    address: text.default(""),
+    city: text.default(""),
+    contact_name: text.default(""),
+    contact_email: text.default(""),
+    contact_phone: text.default(""),
+    ...coordinates,
+  })
+  .refine(paired, UNPAIRED_MESSAGE);
+
+/** Fields left out of an update keep their stored value. */
+const locationChanges = z
+  .object({
+    name: locationName.optional(),
+    address: text.optional(),
+    city: text.optional(),
+    contact_name: text.optional(),
+    contact_email: text.optional(),
+    contact_phone: text.optional(),
+    ...coordinates,
+  })
+  .refine(paired, UNPAIRED_MESSAGE);
 
 directory.get("/locations", async (_req, res) => {
   const snap = await loadSnapshot();
-  res.json(
-    snap.locations.map((l) => {
-      const list = snap.events.filter((e) => e.location_id === l.id && isLive(e.status));
-      return {
-        ...l,
-        event_count: list.length,
-        upcoming_count: list.filter((e) => e.date >= snap.today).length,
-        next_date: list.find((e) => e.date >= snap.today)?.date ?? null,
-      };
-    }),
-  );
+  const out: LocationListItem[] = snap.locations.map((l) => {
+    const list = snap.events.filter((e) => e.location_id === l.id && isLive(e.status));
+    const upcoming = list.filter((e) => e.date >= snap.today);
+    const next = upcoming[0];
+    return {
+      ...l,
+      event_count: list.length,
+      upcoming_count: upcoming.length,
+      next_event: next
+        ? {
+            id: next.id,
+            date: next.date,
+            start_time: next.start_time,
+            end_time: next.end_time,
+            campaign_name: snap.campaignById.get(next.campaign_id)!.name,
+          }
+        : null,
+    };
+  });
+  res.json(out);
 });
 
 directory.get("/locations/:id", async (req, res) => {
@@ -68,22 +106,25 @@ directory.get("/locations/:id", async (req, res) => {
 });
 
 directory.post("/locations", async (req, res) => {
-  const b = parse(locationFields, req.body);
+  const b = parse(newLocation, req.body);
   const row = await one(
-    `insert into locations (name, address, city, contact_name, contact_email, contact_phone)
-     values ($1, $2, $3, $4, $5, $6) returning *`,
-    [b.name, b.address, b.city, b.contact_name, b.contact_email, b.contact_phone],
+    `insert into locations (name, address, city, contact_name, contact_email, contact_phone, lat, lng)
+     values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+    [b.name, b.address, b.city, b.contact_name, b.contact_email, b.contact_phone, b.lat, b.lng],
   );
   res.status(201).json(row);
 });
 
 directory.patch("/locations/:id", async (req, res) => {
   const lid = parse(id, req.params.id);
-  const b = parse(locationFields, req.body);
+  const b = parse(locationChanges, req.body);
   const row = await one(
-    `update locations set name = $2, address = $3, city = $4, contact_name = $5, contact_email = $6, contact_phone = $7
+    `update locations set name = coalesce($2, name), address = coalesce($3, address), city = coalesce($4, city),
+       contact_name = coalesce($5, contact_name), contact_email = coalesce($6, contact_email),
+       contact_phone = coalesce($7, contact_phone),
+       lat = case when $8 then $9 else lat end, lng = case when $8 then $10 else lng end
      where id = $1 returning *`,
-    [lid, b.name, b.address, b.city, b.contact_name, b.contact_email, b.contact_phone],
+    [lid, b.name, b.address, b.city, b.contact_name, b.contact_email, b.contact_phone, b.lat !== undefined, b.lat, b.lng],
   );
   if (!row) throw notFound("Location");
   res.json(row);
