@@ -1,0 +1,615 @@
+/* Stores list and map */
+
+.stores {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.stores-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+}
+
+.stores-search {
+  position: relative;
+  flex: 0 1 380px;
+}
+
+.stores-search .store-icon {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.stores-search .control {
+  padding-inline-start: calc(var(--space-2) * 2 + 16px);
+}
+
+.store-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.store-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.store-chip:hover {
+  background: var(--surface);
+}
+
+.store-chip[aria-pressed="true"] {
+  border-color: var(--fill);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.stores-split {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(320px, 2fr) 3fr;
+  min-height: 440px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+/* The list scrolls inside the space the page has left, instead of stretching the page. */
+.stores-list-pane {
+  position: relative;
+  border-inline-end: 1px solid var(--border);
+}
+
+.stores-list-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.stores-map-pane {
+  position: relative;
+  min-width: 0;
+}
+
+.store-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.store-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.store-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.store-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.store-row:hover,
+.store-row[data-active="true"] {
+  background: var(--surface);
+}
+
+.store-row[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--fill);
+}
+
+.store-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.store-row-next {
+  flex: none;
+  padding-top: 2px;
+}
+
+.store-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4);
+}
+
+.store-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--weight-bold);
+}
+
+/* Selected store */
+
+.store-card {
+  position: absolute;
+  inset-inline-end: var(--space-4);
+  bottom: calc(var(--space-6) + var(--space-1));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 320px;
+  max-width: calc(100% - var(--space-4) * 2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.store-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.store-card-head .map-control {
+  margin: calc(var(--space-2) * -1);
+}
+
+.store-card-title {
+  overflow-wrap: anywhere;
+}
+
+.store-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  min-height: 28px;
+  overflow-wrap: anywhere;
+}
+
+.store-contact .store-icon {
+  color: var(--text-muted);
+}
+
+.store-next {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.store-next:hover {
+  border-color: var(--border-strong);
+}
+
+/* Map */
+
+.map {
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.map .map-canvas {
+  position: absolute;
+  inset: 0;
+  font: inherit;
+}
+
+.map-canvas canvas:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.map-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.map-controls {
+  position: absolute;
+  top: var(--space-3);
+  inset-inline-end: var(--space-3);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.map-control {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.map-control[data-plain="true"] {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.map-control + .map-control {
+  border-top: 1px solid var(--border);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.map-control:hover {
+  background: var(--surface);
+}
+
+.map-control:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.map-control:focus-visible {
+  outline-offset: -2px;
+}
+
+.map-status {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+}
+
+.map-status:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  white-space: nowrap;
+}
+
+.map-legend {
+  position: absolute;
+  bottom: var(--space-3);
+  inset-inline-start: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  list-style: none;
+}
+
+.map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.map-legend .pin-shape {
+  width: 12px;
+  height: 15px;
+}
+
+.map-add {
+  position: absolute;
+  bottom: var(--space-6);
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+}
+
+.pin {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pin[data-static="true"] {
+  cursor: default;
+}
+
+/* A finger-sized target around the drawn pin. */
+.pin::after {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+}
+
+.pin-shape {
+  display: block;
+  width: 24px;
+  height: 30px;
+  overflow: visible;
+}
+
+.pin-body {
+  fill: var(--bg);
+  stroke: var(--fill);
+  stroke-width: 2;
+}
+
+.pin-dot {
+  fill: none;
+}
+
+.pin-shape[data-filled="true"] .pin-body {
+  fill: var(--fill);
+  stroke: var(--bg);
+}
+
+.pin-shape[data-filled="true"] .pin-dot {
+  fill: var(--bg);
+}
+
+.pin-shape[data-approximate="true"] .pin-body {
+  stroke: var(--fill);
+  stroke-dasharray: 3 2.5;
+}
+
+.pin-shape[data-approximate="true"][data-filled="true"] .pin-body {
+  fill: var(--border-strong);
+}
+
+.pin[data-active="true"] .pin-shape,
+.pin[data-selected="true"] .pin-shape {
+  transform: scale(1.35);
+}
+
+.pin .pin-shape {
+  transform-origin: 50% 100%;
+}
+
+.pin:focus-visible,
+.pin-cluster:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+
+.pin-label {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  background: var(--fill);
+  color: var(--text-inverse);
+  font-size: var(--size-sm);
+  line-height: 22px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pin-cluster {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid var(--fill);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pin-cluster[data-filled="true"] {
+  border-color: var(--bg);
+  background: var(--fill);
+  color: var(--text-inverse);
+}
+
+.pin-cluster[data-active="true"] {
+  box-shadow: 0 0 0 3px var(--fill);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pin .pin-shape {
+    transition: transform 120ms ease-out;
+  }
+}
+
+/* The map library ships fixed light colors; these follow the app theme. */
+.map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  padding: 0 var(--space-2);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 18px;
+}
+
+.map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+/* Add and edit dialog */
+
+.pin-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pin-field legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.pin-map:has(.map) {
+  position: relative;
+  height: 220px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+/* Store page */
+
+.store-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.store-contact-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.store-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--fill);
+  background: var(--surface);
+}
+
+.store-mini {
+  position: relative;
+  min-height: 200px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.store-mini-note {
+  position: absolute;
+  top: var(--space-2);
+  inset-inline-start: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+/* The breakpoint matches NARROW in StoresPage.tsx. */
+@media (max-width: 960px) {
+  .stores-search {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stores-view {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .stores-filters {
+    flex-basis: 100%;
+  }
+
+  .stores-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stores-list-pane {
+    border-inline-end: 0;
+  }
+
+  .store-card {
+    position: fixed;
+    inset: auto var(--space-3) max(var(--space-3), env(safe-area-inset-bottom)) var(--space-3);
+    width: auto;
+    max-width: none;
+  }
+
+  /* Lets the last rows scroll clear of the card. */
+  .stores-split:has(.store-card) .stores-list-scroll {
+    padding-bottom: 300px;
+    scroll-padding-bottom: 300px;
+  }
+
+  /* Clears the attribution, which spans the width here. */
+  .map-legend {
+    bottom: var(--space-6);
+  }
+
+  .store-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
