@@ -1,4 +1,5 @@
 import express from "express";
+import type { AppConfig } from "../shared/api.ts";
 import { migrate, one, pool } from "./db.ts";
 import { sendDueReminders } from "./email.ts";
 import { errorHandler, HttpError } from "./http.ts";
@@ -56,6 +57,12 @@ app.use("/api", (req, _res, next) => {
 
 app.get("/api/agency", async (_req, res) => {
   res.json(await one<{ name: string; logo_data_url: string | null }>("select name, logo_data_url from agency where id = 1"));
+});
+
+/** Settings the browser needs at runtime. Only public values belong here. */
+app.get("/api/config", (_req, res) => {
+  const config: AppConfig = { google_client_id: process.env.GOOGLE_CLIENT_ID?.trim() || null };
+  res.json(config);
 });
 
 /** Puts the shared demo workspace back to its starting state. */

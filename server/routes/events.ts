@@ -12,8 +12,9 @@ import {
   type PrimaryGoal,
   RESULT_STATUSES,
 } from "../../shared/domain.ts";
+import { parseMeetUrl } from "../../shared/meet.ts";
 import { execute, one, query, tx } from "../db.ts";
-import { buildIcs, eventContext, sendBookingRequest, sendCancellation } from "../email.ts";
+import { buildIcs, calendarEntry, eventContext, sendBookingRequest, sendCancellation } from "../email.ts";
 import { HttpError, clockTime, count, id, isoDate, amount, notFound, parse } from "../http.ts";
 import { agencyToday, loadSnapshot, staffConflicts } from "../metrics.ts";
 
@@ -92,8 +93,13 @@ events.get("/events/:id", async (req, res) => {
   if (!e) throw notFound("Event");
   const campaign = snap.campaignById.get(e.campaign_id)!;
   const items = snap.itemsByCampaign.get(e.campaign_id) ?? [];
+  const ctx = await eventContext(eid);
+  if (!ctx) throw notFound("Event");
   const detail: EventDetail = {
     ...snap.summarizeEvent(e),
+    today: snap.today,
+    meet_url: ctx.meet_url,
+    calendar: calendarEntry(ctx),
     location: snap.locationById.get(e.location_id)!,
     campaign,
     client: snap.clientById.get(campaign.client_id)!,
@@ -112,6 +118,12 @@ events.get("/events/:id", async (req, res) => {
   res.json(detail);
 });
 
+const meetUrl = z.string().transform((text, check) => {
+  const url = parseMeetUrl(text);
+  if (url === null) check.addIssue("Enter a link like https://meet.google.com/abc-defg-hij");
+  return url;
+});
+
 events.patch("/events/:id", async (req, res) => {
   const eid = parse(id, req.params.id);
   const body = parse(
@@ -123,13 +135,14 @@ events.patch("/events/:id", async (req, res) => {
         end_time: clockTime,
         cost_budget: amount,
         notes: z.string(),
+        meet_url: meetUrl.nullable(),
       })
       .partial()
       .strict(),
     req.body,
   );
-  const before = await one<{ status: EventStatus; location_id: number; date: string; start_time: string; end_time: string }>(
-    "select status, location_id, date, to_char(start_time, 'HH24:MI') as start_time, to_char(end_time, 'HH24:MI') as end_time from events where id = $1",
+  const before = await one<{ status: EventStatus; location_id: number; date: string; start_time: string; end_time: string; meet_url: string | null }>(
+    "select status, location_id, date, to_char(start_time, 'HH24:MI') as start_time, to_char(end_time, 'HH24:MI') as end_time, meet_url from events where id = $1",
     [eid],
   );
   if (!before) throw notFound("Event");
@@ -154,6 +167,10 @@ events.patch("/events/:id", async (req, res) => {
       eid,
       ...keys.map((k) => body[k]),
     ]);
+  }
+  if (body.meet_url !== undefined && body.meet_url !== before.meet_url) {
+    // A higher sequence makes calendars that already hold the event take the new copy.
+    await query("update events set ics_sequence = ics_sequence + 1 where id = $1", [eid]);
   }
   if (before.status === "needs_results" && rescheduled && (body.date ?? before.date) >= today) {
     await query("update events set status = 'confirmed' where id = $1", [eid]);

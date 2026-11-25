@@ -16,6 +16,12 @@ export type Agency = {
   logo_data_url: string | null;
 };
 
+/** Public server settings, read at runtime so changing one needs no rebuild. */
+export type AppConfig = {
+  /** OAuth client for the browser's own Google sign-in. Null turns off everything that needs it. */
+  google_client_id: string | null;
+};
+
 export type Client = { id: number; name: string; contact_name: string; contact_email: string };
 
 export type Campaign = {
@@ -108,10 +114,12 @@ export type EventSummary = EventRow & {
   results: ResultRow | null;
 };
 
+export type EmailKind = "booking_request" | "reminder" | "cancellation";
+
 export type EmailRecord = {
   id: number;
   event_id: number | null;
-  kind: string;
+  kind: EmailKind;
   to_address: string;
   subject: string;
   html: string;
@@ -119,7 +127,21 @@ export type EmailRecord = {
   sent_at: string;
 };
 
+/** An event as a calendar app sees it, with times in UTC. */
+export type CalendarEntry = {
+  title: string;
+  location: string;
+  details: string;
+  starts_at: string;
+  ends_at: string;
+  time_zone: string;
+};
+
 export type EventDetail = EventSummary & {
+  /** Today in the agency's time zone. */
+  today: string;
+  meet_url: string | null;
+  calendar: CalendarEntry;
   location: Location;
   campaign: Campaign;
   client: Client;

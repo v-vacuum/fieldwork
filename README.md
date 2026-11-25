@@ -25,6 +25,7 @@ There is no sign-in: everyone opens the same demo workspace. Settings → Reset 
 | `RESEND_API_KEY` | unset | Sends real email through Resend. Unset: emails are logged to Settings → Email outbox |
 | `EMAIL_FROM` | `Fieldwork <onboarding@resend.dev>` | Sender address for Resend |
 | `ANTHROPIC_API_KEY` | unset | Turns on the "Ask a question" chat panel |
+| `GOOGLE_CLIENT_ID` | unset | Google OAuth web client id, with the Calendar API enabled and the app's URL as an authorized JavaScript origin. Turns on adding events to Google Calendar with a new Meet link. Sign-in stays in the browser; no Google tokens reach the server |
 | `SEED_DEMO` | `true` | An empty database is seeded with the demo agency on first boot. `false` starts blank |
 
 ## Production

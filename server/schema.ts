@@ -63,6 +63,7 @@ create table if not exists events (
   completed_at timestamptz
 );
 alter table events add column if not exists ics_sequence int not null default 0;
+alter table events add column if not exists meet_url text check (meet_url like 'https://meet.google.com/%');
 create index if not exists events_campaign on events (campaign_id);
 create index if not exists events_date on events (date);
 

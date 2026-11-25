@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { CalendarEntry, EmailKind } from "../shared/api.ts";
 import { day, dayYear } from "../shared/format.ts";
 import { one, query } from "./db.ts";
 
@@ -8,8 +9,6 @@ export const APP_URL =
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
     : `http://localhost:${process.env.PORT ?? 3000}`);
 
-type EmailKind = "booking_request" | "reminder" | "cancellation";
-
 type EventContext = {
   id: number;
   status: string;
@@ -18,8 +17,10 @@ type EventContext = {
   end_time: string;
   response_token: string | null;
   ics_sequence: number;
+  meet_url: string | null;
   starts_utc: Date;
   ends_utc: Date;
+  timezone: string;
   location_name: string;
   address: string;
   city: string;
@@ -34,9 +35,9 @@ type EventContext = {
 export async function eventContext(eventId: number) {
   return one<EventContext>(
     `select e.id, e.status, to_char(e.date, 'YYYY-MM-DD') as date, to_char(e.start_time, 'HH24:MI') as start_time,
-       to_char(e.end_time, 'HH24:MI') as end_time, e.response_token, e.ics_sequence,
+       to_char(e.end_time, 'HH24:MI') as end_time, e.response_token, e.ics_sequence, e.meet_url,
        (e.date + e.start_time) at time zone a.timezone as starts_utc,
-       (e.date + e.end_time) at time zone a.timezone as ends_utc,
+       (e.date + e.end_time) at time zone a.timezone as ends_utc, a.timezone,
        l.name as location_name, l.address, l.city, l.contact_name, l.contact_email,
        c.name as campaign_name, cl.name as client_name, a.name as agency_name, a.reply_email
      from events e
@@ -55,7 +56,19 @@ const icsText = (s: string) => s.replace(/[\\;,]/g, (m) => `\\${m}`).replace(/\r
 const icsParam = (s: string) => `"${s.replace(/"/g, "'").replace(/\p{Cc}+/gu, " ")}"`;
 const icsMailto = (address: string) => `mailto:${address.replace(/[\s\p{Cc}]/gu, "")}`;
 
+export function calendarEntry(ctx: EventContext): CalendarEntry {
+  return {
+    title: `${ctx.client_name} activation — ${ctx.location_name}`,
+    location: [ctx.location_name, ctx.address, ctx.city].filter(Boolean).join(", "),
+    details: [`${ctx.campaign_name}, run by ${ctx.agency_name}.`, ctx.meet_url && `Google Meet: ${ctx.meet_url}`].filter(Boolean).join("\n"),
+    starts_at: ctx.starts_utc.toISOString(),
+    ends_at: ctx.ends_utc.toISOString(),
+    time_zone: ctx.timezone,
+  };
+}
+
 export function buildIcs(ctx: EventContext, method: "REQUEST" | "CANCEL" | "PUBLISH") {
+  const entry = calendarEntry(ctx);
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -69,9 +82,10 @@ export function buildIcs(ctx: EventContext, method: "REQUEST" | "CANCEL" | "PUBL
     ...(ctx.contact_email ? [`ATTENDEE;CN=${icsParam(ctx.contact_name || ctx.location_name)};RSVP=FALSE:${icsMailto(ctx.contact_email)}`] : []),
     `DTSTART:${icsDate(ctx.starts_utc)}`,
     `DTEND:${icsDate(ctx.ends_utc)}`,
-    `SUMMARY:${icsText(`${ctx.client_name} activation — ${ctx.location_name}`)}`,
-    `LOCATION:${icsText([ctx.location_name, ctx.address, ctx.city].filter(Boolean).join(", "))}`,
-    `DESCRIPTION:${icsText(`${ctx.campaign_name}, run by ${ctx.agency_name}.`)}`,
+    `SUMMARY:${icsText(entry.title)}`,
+    `LOCATION:${icsText(entry.location)}`,
+    `DESCRIPTION:${icsText(entry.details)}`,
+    ...(ctx.meet_url ? [`CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO;LABEL=Google Meet:${ctx.meet_url}`, `X-GOOGLE-CONFERENCE:${ctx.meet_url}`] : []),
     method === "CANCEL" ? "STATUS:CANCELLED" : "STATUS:CONFIRMED",
     "END:VEVENT",
     "END:VCALENDAR",
