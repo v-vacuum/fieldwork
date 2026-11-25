@@ -207,14 +207,19 @@ function GridRow({
   const hours = row.assignments.map((a) => cells[hoursCell(a.id)]);
   const expenses = EXPENSE_CATEGORIES.map((c) => cells[expenseCell(c)]);
   const left = row.items.map((i) => cells[leftCell(i.item_id)]);
+  // Only cells changed here are sent, so a stale row can't overwrite what someone entered elsewhere since it loaded.
+  const loaded = toCells(row);
+  const changed = (key: string) => cells[key] !== loaded[key];
   const save = useAction(() =>
     api(`/events/${row.id}/close-out`, {
       body: {
-        actual_hours: row.assignments.map((a, i) => ({ assignment_id: a.id, hours: hours[i].trim() ? Number(hours[i]) : null })),
-        expenses: Object.fromEntries(EXPENSE_CATEGORIES.map((c, i) => [c, Number(expenses[i] || 0)])),
-        quantity_left: row.items.flatMap((item, i) => (left[i].trim() ? [{ item_id: item.item_id, quantity: Number(left[i]) }] : [])),
+        actual_hours: row.assignments.flatMap((a, i) =>
+          changed(hoursCell(a.id)) ? [{ assignment_id: a.id, hours: hours[i].trim() ? Number(hours[i]) : null }] : [],
+        ),
+        expenses: Object.fromEntries(EXPENSE_CATEGORIES.flatMap((c, i) => (changed(expenseCell(c)) ? [[c, Number(expenses[i] || 0)]] : []))),
+        quantity_left: row.items.flatMap((item, i) => (changed(leftCell(item.item_id)) && left[i].trim() ? [{ item_id: item.item_id, quantity: Number(left[i]) }] : [])),
         results: Object.fromEntries(RESULT_FIELDS.map((f) => [f, cells[f].trim() === "" ? null : Number(cells[f])])),
-        notes: cells[NOTES],
+        ...(changed(NOTES) && { notes: cells[NOTES] }),
       },
     }),
   );
