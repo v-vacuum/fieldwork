@@ -4,7 +4,7 @@ import { timeRange } from "../../format.ts";
 import { EventBlock } from "./EventChip.tsx";
 import { type GridProps, useDayDrag, useDayKeys } from "./grid.ts";
 import { PlusIcon } from "../../ui/icons.tsx";
-import { dayNumber, fullDay, layoutDay, periodTitle, plural, toMinutes, toTime, weekDays, weekdayShort } from "./model.ts";
+import { dayNumber, fullDay, layoutDay, periodTitle, type Placed, plural, toMinutes, toTime, weekDays, weekdayShort } from "./model.ts";
 
 /** Pixels per hour; calendar.css draws its hour lines from the same number. */
 const HOUR = 48;
@@ -18,14 +18,26 @@ const NEW_EVENT_MINUTES = 5 * 60;
 const MINUTE_MS = 60_000;
 const SCROLL_MARGIN = 12;
 const BLOCK_GAP = 2;
+const FOLD_WIDTH = 30;
+/** Below this height only one line of text fits a block. */
+const ONE_LINE = 40;
 
 const toPx = (minutes: number) => (minutes / 60) * HOUR;
 
 /** The same clock times every week: hours are the agency's wall clock, so a daylight saving change doesn't bend the grid. */
-function blockStyle(start: string, end: string, column: number, columns: number): CSSProperties {
+function blockTime(start: string, end: string) {
   const top = Math.min(toMinutes(start), DAY_MINUTES - MIN_BLOCK_MINUTES);
   const height = Math.max(toMinutes(end) - top, MIN_BLOCK_MINUTES);
-  return { top: toPx(top), height: toPx(height) - BLOCK_GAP, left: `${(column / columns) * 100}%`, width: `calc(${100 / columns}% - ${BLOCK_GAP}px)` };
+  return { top: toPx(top), height: toPx(height) - BLOCK_GAP };
+}
+
+function placedStyle({ event: e, column, columns, besideFold }: Placed) {
+  const room = besideFold ? `(100% - ${FOLD_WIDTH}px)` : "100%";
+  return {
+    ...blockTime(e.start_time, e.end_time),
+    left: `calc(${room} * ${column / columns})`,
+    width: `calc(${room} / ${columns} - ${BLOCK_GAP}px)`,
+  };
 }
 
 function useNow(timeZone: string) {
@@ -146,7 +158,7 @@ export function WeekGrid({
                     ref={draftButton}
                     type="button"
                     className="cal-draft"
-                    style={blockStyle(draft.start_time, draft.end_time, 0, 1)}
+                    style={{ ...blockTime(draft.start_time, draft.end_time), left: 0, right: BLOCK_GAP }}
                     onClick={() => {
                       setDraft(null);
                       onAdd(draft);
@@ -159,24 +171,28 @@ export function WeekGrid({
                     <span className="small tabular">{timeRange(draft.start_time, draft.end_time)}</span>
                   </button>
                 )}
-                {placed.map(({ event: e, column, columns }) => (
-                  <EventBlock
-                    key={e.id}
-                    event={e}
-                    style={blockStyle(e.start_time, e.end_time, column, columns)}
-                    tabbable={date === cursor}
-                    dragging={drag.dragging?.id === e.id}
-                    onActivate={onGoTo}
-                    onDragStart={drag.start}
-                    onDragEnd={drag.end}
-                  />
-                ))}
+                {placed.map((p) => {
+                  const style = placedStyle(p);
+                  return (
+                    <EventBlock
+                      key={p.event.id}
+                      event={p.event}
+                      style={style}
+                      oneLine={style.height < ONE_LINE}
+                      tabbable={date === cursor}
+                      dragging={drag.dragging?.id === p.event.id}
+                      onActivate={onGoTo}
+                      onDragStart={drag.start}
+                      onDragEnd={drag.end}
+                    />
+                  );
+                })}
                 {folded.map((f) => (
                   <button
-                    key={`${f.start}-${f.column}`}
+                    key={f.start}
                     type="button"
                     className="cal-folded"
-                    style={blockStyle(f.start, f.end, f.column, f.columns)}
+                    style={{ ...blockTime(f.start, f.end), right: BLOCK_GAP, width: FOLD_WIDTH - BLOCK_GAP }}
                     tabIndex={date === cursor ? 0 : -1}
                     onClick={(e) => {
                       if (!dismissing.current) onOpenDay({ date, anchor: e.currentTarget });

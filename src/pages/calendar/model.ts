@@ -111,9 +111,10 @@ export type OutsideMatches = ReturnType<typeof matchesOutside>;
 export const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 export const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
-export type Placed = { event: EventSummary; column: number; columns: number };
-/** Overlapping events that don't fit side by side, folded into one block. */
-export type Folded = { events: EventSummary[]; start: string; end: string; column: number; columns: number };
+/** `besideFold` leaves room at the end of the day for a folded strip. */
+export type Placed = { event: EventSummary; column: number; columns: number; besideFold: boolean };
+/** Overlapping events that don't fit side by side, folded into one strip. */
+export type Folded = { events: EventSummary[]; start: string; end: string };
 
 /** With more than this side by side, a block is too narrow to read. */
 const MAX_COLUMNS = 3;
@@ -142,13 +143,13 @@ export function layoutDay(events: readonly EventSummary[]): { placed: Placed[]; 
   const placed: Placed[] = [];
   const folded: Folded[] = [];
   for (const { items, columnEnds } of clusters) {
-    const columns = Math.min(columnEnds.length, MAX_COLUMNS);
-    const foldFrom = columnEnds.length > MAX_COLUMNS ? MAX_COLUMNS - 1 : columns;
-    for (const { event, column } of items) if (column < foldFrom) placed.push({ event, column, columns });
-    const hidden = items.filter((i) => i.column >= foldFrom).map((i) => i.event);
-    if (hidden.length === 0) continue;
+    const besideFold = columnEnds.length > MAX_COLUMNS;
+    const columns = besideFold ? MAX_COLUMNS - 1 : columnEnds.length;
+    for (const { event, column } of items) if (column < columns) placed.push({ event, column, columns, besideFold });
+    if (!besideFold) continue;
+    const hidden = items.filter((i) => i.column >= columns).map((i) => i.event);
     const ends = hidden.map((e) => e.end_time).sort();
-    folded.push({ events: hidden, start: hidden[0].start_time, end: ends[ends.length - 1], column: foldFrom, columns });
+    folded.push({ events: hidden, start: hidden[0].start_time, end: ends[ends.length - 1] });
   }
   return { placed, folded };
 }

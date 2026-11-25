@@ -31,12 +31,13 @@ export function Legend({ filters, events }: { filters: Filters<EventSummary>; ev
           key={id}
           type="button"
           className="cal-legend-item"
+          title={name}
           data-tone={campaignTone(id)}
           aria-pressed={shown.includes(String(id))}
           onClick={() => toggle(String(id))}
         >
           <span className="cal-swatch" aria-hidden="true" />
-          {name}
+          <span className="cal-truncate">{name}</span>
         </button>
       ))}
     </div>

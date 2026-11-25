@@ -27,13 +27,14 @@ export function MatchJumps({ outside, onGoTo }: { outside: OutsideMatches; onGoT
 
 /** Shown over a period that has nothing in it. */
 export function NothingHere({
-  title,
+  when,
   filtered,
   outside,
   onGoTo,
   onClear,
 }: {
-  title: string;
+  /** Completes "No events …", like "in June 2027". */
+  when: string;
   filtered: boolean;
   outside: OutsideMatches;
   onGoTo: (date: string) => void;
@@ -43,7 +44,7 @@ export function NothingHere({
   const anywhere = earlier.date != null || later.date != null;
   return (
     <div className="cal-nothing" role="status">
-      <span className="bold">{filtered ? (anywhere ? `No matches in ${title}` : "No events match") : `No events in ${title}`}</span>
+      <span className="bold">{filtered ? (anywhere ? `No matches ${when}` : "No events match") : `No events ${when}`}</span>
       <div className="row">
         {earlier.date && (
           <Button onClick={() => earlier.date && onGoTo(earlier.date)}>

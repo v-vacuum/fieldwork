@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import type { AgencyContext, CampaignSummary, EventDetail, EventSummary } from "../../shared/api.ts";
 import { monthWeeks } from "../../shared/dates.ts";
 import { type CampaignStatus, type EventStatus, EVENT_DISPLAY_STATUSES } from "../../shared/domain.ts";
@@ -48,6 +49,7 @@ import { AddEventDialog } from "./EventDialogs.tsx";
 import "./calendar/calendar.css";
 
 const EVENTS_PATH = "/events";
+const NEW_CAMPAIGN = "/campaigns/new";
 const NEEDS_RESULTS: EventStatus = "needs_results";
 const UNSCHEDULED: EventStatus = "unscheduled";
 const COMPLETED: CampaignStatus = "completed";
@@ -90,7 +92,10 @@ function Calendar({ events, today, timeZone }: { events: EventSummary[]; today: 
   const filters = useFilters(defs, eventSearchText);
   const matches = filters.apply(events);
   const filtered = filters.active.length > 0 || filters.search !== "";
+  const navigate = useNavigate();
   const campaigns = useApi<CampaignSummary[]>("/campaigns");
+  const open = campaigns.data?.filter((c) => c.status !== COMPLETED);
+  const noCampaigns = open?.length === 0;
   const toCloseOut = events.filter((e) => e.status === NEEDS_RESULTS).length;
 
   // The date in the URL decides the period. Moving between days inside it stays out of the URL,
@@ -122,13 +127,16 @@ function Calendar({ events, today, timeZone }: { events: EventSummary[]; today: 
     });
 
   const [adding, setAdding] = useState<{ open: boolean; slot: Slot; opened: number }>({ open: false, slot: { date: today }, opened: 0 });
-  const add = (slot: Slot) => setAdding((a) => ({ open: true, slot, opened: a.opened + 1 }));
+  // Every event belongs to a campaign, so without one the way to add an event starts there.
+  const add = (slot: Slot) => {
+    if (noCampaigns) void navigate(NEW_CAMPAIGN);
+    else setAdding((a) => ({ open: true, slot, opened: a.opened + 1 }));
+  };
   const closeAdd = () => setAdding((a) => ({ ...a, open: false }));
   useFocusReturn(params.get("event") == null && !adding.open, cursor);
 
   const campaignFilter = filters.values.campaign;
   const preselected = campaignFilter?.kind === "multi" && campaignFilter.values.length === 1 ? Number(campaignFilter.values[0]) : undefined;
-  const open = campaigns.data?.filter((c) => c.status !== COMPLETED) ?? [];
 
   // On a phone the day's own list has the button.
   const agenda = useNarrow() && view !== "list";
@@ -146,8 +154,8 @@ function Calendar({ events, today, timeZone }: { events: EventSummary[]; today: 
                 Close out {toCloseOut}
               </ButtonLink>
             )}
-            {campaigns.data?.length === 0 ? (
-              <ButtonLink variant="primary" to="/campaigns/new">
+            {noCampaigns ? (
+              <ButtonLink variant="primary" to={NEW_CAMPAIGN}>
                 <PlusIcon aria-hidden="true" />
                 New campaign
               </ButtonLink>
@@ -183,7 +191,7 @@ function Calendar({ events, today, timeZone }: { events: EventSummary[]; today: 
           onAdd={add}
         />
       )}
-      <AddEventDialog key={adding.opened} open={adding.open} onClose={closeAdd} slot={adding.slot} campaigns={open} preselected={preselected} />
+      <AddEventDialog key={adding.opened} open={adding.open} onClose={closeAdd} slot={adding.slot} campaigns={open ?? []} preselected={preselected} />
     </>
   );
 }
@@ -334,7 +342,7 @@ function PeriodPage({
         ) : (
           <WeekGrid {...grid} timeZone={timeZone} onAdd={onAdd} />
         )}
-        {onScreen.length === 0 && <NothingHere title={title} filtered={filtered} outside={outside} onGoTo={onTurn} onClear={filters.clear} />}
+        {onScreen.length === 0 && <NothingHere when={view === "month" ? `in ${title}` : title} filtered={filtered} outside={outside} onGoTo={onTurn} onClear={filters.clear} />}
       </div>
       <DayPopover
         day={openDay}

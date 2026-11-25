@@ -11,6 +11,7 @@ import { StatusIcon } from "./icons.tsx";
 import { campaignTone, isMovable, standingOf } from "./model.ts";
 
 const PREVIEW_DELAY_MS = 400;
+const PREVIEW_CLOSE_DELAY_MS = 100;
 const preview = PreviewCard.createHandle<EventSummary>();
 
 export function StatusLabel({ status }: { status: EventDisplayStatus }) {
@@ -64,6 +65,7 @@ function EventLink({
       handle={preview}
       payload={e}
       delay={PREVIEW_DELAY_MS}
+      closeDelay={PREVIEW_CLOSE_DELAY_MS}
       render={<Link to={href(e.id)} />}
       className={cx("cal-event", className)}
       style={style}
@@ -75,6 +77,7 @@ function EventLink({
       data-dragging={dragging || undefined}
       draggable={movable}
       onFocus={() => onActivate(e.date)}
+      onPointerDown={() => preview.close()}
       onClick={() => {
         preview.close();
         onActivate(e.date);
@@ -112,16 +115,22 @@ export function EventChip({ event: e, dense, ...link }: ChipActions & { event: E
 }
 
 /** An event in the week's time grid. */
-export function EventBlock({ event: e, ...link }: ChipActions & { event: EventSummary; style: CSSProperties; tabbable: boolean; dragging?: boolean }) {
+export function EventBlock({
+  event: e,
+  oneLine,
+  ...link
+}: ChipActions & { event: EventSummary; oneLine: boolean; style: CSSProperties; tabbable: boolean; dragging?: boolean }) {
   const status = eventDisplayStatus(e);
   return (
     <EventLink event={e} className="cal-block" {...link}>
-      <span className="cal-block-head">
-        <span className="tabular cal-truncate">{e.start_time}</span>
-        <StatusIcon status={status} />
+      <span className="cal-block-text" data-one-line={oneLine || undefined}>
+        <span className="cal-block-head">
+          <span className="tabular">{e.start_time}</span>
+          <StatusIcon status={status} />
+        </span>
+        <span className="cal-chip-store">{e.location_name}</span>
+        <span className="cal-chip-campaign">{e.campaign_name}</span>
       </span>
-      <span className="cal-chip-store">{e.location_name}</span>
-      <span className="cal-chip-campaign">{e.campaign_name}</span>
       <span className="sr-only">
         , until {e.end_time}, {EVENT_DISPLAY_STATUS_LABEL[status]}
       </span>
@@ -158,7 +167,7 @@ export function EventPreview() {
     <PreviewCard.Root handle={preview}>
       {({ payload: e }) => (
         <PreviewCard.Portal>
-          <PreviewCard.Positioner {...POPUP_POSITION} side="right" align="start">
+          <PreviewCard.Positioner {...POPUP_POSITION} className={cx(POPUP_POSITION.className, "cal-preview-at")} side="right" align="start">
             <PreviewCard.Popup className="popup cal-preview">{e && <PreviewFacts event={e} />}</PreviewCard.Popup>
           </PreviewCard.Positioner>
         </PreviewCard.Portal>
