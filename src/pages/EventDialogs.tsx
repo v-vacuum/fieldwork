@@ -1,8 +1,8 @@
 import Papa from "papaparse";
 import { type ChangeEvent, useState } from "react";
-import type { CampaignDetail, CsvEventRow, Location } from "../../shared/api.ts";
+import type { CampaignDetail, CampaignSummary, CsvEventRow, Location } from "../../shared/api.ts";
 import { api, useAction, useApi } from "../api.ts";
-import { day, money } from "../format.ts";
+import { day, money, shortDay } from "../format.ts";
 import { Button, Checkbox, Field, FormError, Input } from "../ui/controls.tsx";
 import { type Column, Table } from "../ui/data.tsx";
 import { DatePicker } from "../ui/DatePicker.tsx";
@@ -42,17 +42,35 @@ export function LocationFields({ value, onChange }: { value: LocationDraft; onCh
   );
 }
 
-export function AddEventDialog({ open, onClose, campaign }: { open: boolean; onClose: () => void; campaign: CampaignDetail }) {
+type EventCampaign = Pick<CampaignSummary, "id" | "name" | "client_name" | "start_date" | "end_date">;
+
+/** Pass the campaign the event belongs to, or several to pick from. */
+type CampaignChoice =
+  | { campaign: EventCampaign; campaigns?: never; preselected?: never }
+  | { campaign?: never; campaigns: readonly EventCampaign[]; preselected?: number };
+
+/** Form state starts fresh on mount: remount with a new key to prefill a different slot. */
+export function AddEventDialog({
+  open,
+  onClose,
+  slot,
+  campaign,
+  campaigns = [],
+  preselected,
+}: { open: boolean; onClose: () => void; slot?: { date: string; start_time?: string; end_time?: string } } & CampaignChoice) {
   const locations = useApi<Location[]>("/locations");
   const toast = useToast();
   const [locationId, setLocationId] = useState("");
   const [draft, setDraft] = useState(blankLocation);
-  const [form, setForm] = useState({ date: campaign.start_date, start_time: "11:00", end_time: "16:00", cost_budget: "" });
+  const [campaignId, setCampaignId] = useState(campaign?.id ?? preselected ?? null);
+  const chosen = campaign ?? campaigns.find((c) => c.id === campaignId);
+  const [form, setForm] = useState({ date: campaign?.start_date ?? "", start_time: "11:00", end_time: "16:00", cost_budget: "", ...slot });
+  const outsideCampaign = chosen && form.date !== "" && (form.date < chosen.start_date || form.date > chosen.end_date);
 
   const add = useAction(async () => {
     let lid = Number(locationId);
     if (locationId === NEW_LOCATION) lid = (await api<Location>("/locations", { body: draft })).id;
-    return api(`/campaigns/${campaign.id}/events`, {
+    return api(`/campaigns/${campaignId}/events`, {
       body: { ...form, location_id: lid, cost_budget: Number(form.cost_budget || 0) },
     });
   });
@@ -62,7 +80,7 @@ export function AddEventDialog({ open, onClose, campaign }: { open: boolean; onC
       open={open}
       onClose={onClose}
       title="Add event"
-      subtitle={campaign.name}
+      subtitle={campaign?.name}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -89,6 +107,21 @@ export function AddEventDialog({ open, onClose, campaign }: { open: boolean; onC
           });
         }}
       >
+        {!campaign && (
+          <Field label="Campaign">
+            {(p) => (
+              <Combobox
+                {...p}
+                required
+                placeholder="Pick a campaign"
+                searchLabel="Search campaigns"
+                options={campaigns.map((c) => ({ value: c.id, label: c.name, detail: c.client_name }))}
+                value={campaignId}
+                onChange={setCampaignId}
+              />
+            )}
+          </Field>
+        )}
         <Field label="Store">
           {(p) => (
             <Combobox
@@ -111,7 +144,9 @@ export function AddEventDialog({ open, onClose, campaign }: { open: boolean; onC
           </div>
         )}
         <div className="form-grid">
-          <Field label="Date">{(p) => <DatePicker {...p} required value={form.date} onChange={(date) => setForm({ ...form, date })} />}</Field>
+          <Field label="Date" hint={outsideCampaign ? `Campaign runs ${shortDay(chosen.start_date)} – ${shortDay(chosen.end_date)}` : undefined}>
+            {(p) => <DatePicker {...p} required value={form.date} onChange={(date) => setForm({ ...form, date })} />}
+          </Field>
           <Field label="Start time">
             {(p) => <TimePicker {...p} required value={form.start_time} onChange={(start_time) => setForm({ ...form, start_time })} />}
           </Field>

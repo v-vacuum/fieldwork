@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import type { AgencyContext } from "../shared/api.ts";
 import type { EventStatus } from "../shared/domain.ts";
 import { useApi } from "./api.ts";
 import { AiPanel } from "./pages/AiPanel.tsx";
+import { CalendarPage } from "./pages/CalendarPage.tsx";
 import { CampaignPage } from "./pages/CampaignPage.tsx";
 import { CampaignsPage } from "./pages/CampaignsPage.tsx";
+import { CloseOutPage } from "./pages/CloseOutPage.tsx";
 import { ComparePage } from "./pages/ComparePage.tsx";
 import { EventPanel } from "./pages/EventPanel.tsx";
-import { CloseOutPage, EventsPage } from "./pages/EventsPage.tsx";
 import { LocationPage, LocationsPage } from "./pages/LocationsPage.tsx";
 import { NewCampaignPage } from "./pages/NewCampaignPage.tsx";
 import { OverviewPage } from "./pages/OverviewPage.tsx";
@@ -32,15 +34,25 @@ import {
 } from "./ui/icons.tsx";
 import { SegmentedControl } from "./ui/SegmentedControl.tsx";
 
-type Agency = { name: string; logo_data_url: string | null };
+type NavItem = {
+  to: string;
+  label: string;
+  icon: typeof OverviewIcon;
+  /** Pages that belong to this section but live at another address. */
+  covers?: readonly string[];
+};
 
-const NAV = [
-  { to: "/", label: "Overview", icon: OverviewIcon, end: true },
-  { to: "/campaigns", label: "Campaigns", icon: CampaignIcon },
-  { to: "/calendar", label: "Calendar", icon: CalendarIcon },
+const NAV: readonly NavItem[] = [
+  { to: "/", label: "Overview", icon: OverviewIcon },
+  { to: "/campaigns", label: "Campaigns", icon: CampaignIcon, covers: ["/compare"] },
+  { to: "/calendar", label: "Calendar", icon: CalendarIcon, covers: ["/close-out"] },
   { to: "/stores", label: "Stores", icon: StoreIcon },
   { to: "/staff", label: "Staff", icon: StaffIcon },
 ];
+
+/** The overview's address is the start of every other, so it only matches exactly. */
+const isCurrent = ({ to, covers = [] }: NavItem, pathname: string) =>
+  [to, ...covers].some((path) => pathname === path || (path !== "/" && pathname.startsWith(`${path}/`)));
 
 const THEME_ICON: Record<Theme, typeof LightIcon> = { light: LightIcon, dark: DarkIcon, system: SystemIcon };
 
@@ -57,7 +69,7 @@ export function App() {
 }
 
 function Workspace() {
-  const agency = useApi<Agency>("/agency");
+  const agency = useApi<AgencyContext>("/agency");
   if (agency.isPending) return <Loading />;
   if (!agency.data) return <p role="alert">Couldn't reach the server. Refresh to try again.</p>;
   return <Shell agency={agency.data} />;
@@ -93,7 +105,7 @@ function CampaignRoute() {
   return <CampaignPage key={id} />;
 }
 
-function Shell({ agency }: { agency: Agency }) {
+function Shell({ agency }: { agency: AgencyContext }) {
   const [navOpen, setNavOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const location = useLocation();
@@ -129,10 +141,10 @@ function Shell({ agency }: { agency: Agency }) {
       <nav ref={navRef} id="sidebar" className="sidebar" data-open={navOpen} aria-label="Main">
         <div className="sidebar-brand">{agency.name}</div>
         {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">
+          <Link key={n.to} to={n.to} className="nav-link" aria-current={isCurrent(n, location.pathname) ? "page" : undefined}>
             <n.icon aria-hidden="true" />
             {n.label}
-          </NavLink>
+          </Link>
         ))}
         <div className="sidebar-foot">
           <button type="button" className="nav-link button-reset" aria-expanded={aiOpen} onClick={() => setAiOpen(true)}>
@@ -153,7 +165,7 @@ function Shell({ agency }: { agency: Agency }) {
           <Route path="/campaigns/new" element={<NewCampaignPage />} />
           <Route path="/campaigns/:id" element={<CampaignRoute />} />
           <Route path="/compare" element={<ComparePage />} />
-          <Route path="/calendar" element={<EventsPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/close-out" element={<CloseOutPage />} />
           <Route path="/stores" element={<LocationsPage />} />
           <Route path="/stores/:id" element={<LocationPage />} />

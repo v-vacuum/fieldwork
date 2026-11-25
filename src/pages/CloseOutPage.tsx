@@ -1,8 +1,8 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import type { CloseOutRow, EventSummary } from "../../shared/api.ts";
-import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABEL, type ExpenseCategory, GOAL_LABEL, type PrimaryGoal } from "../../shared/domain.ts";
+import type { CloseOutRow } from "../../shared/api.ts";
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABEL, GOAL_LABEL, type PrimaryGoal } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
-import { EventTable, useOpenEvent } from "../components.tsx";
+import { useOpenEvent } from "../components.tsx";
 import { eventFilterDefs, eventSearchText } from "../eventFilters.ts";
 import { day } from "../format.ts";
 import { Button } from "../ui/controls.tsx";
@@ -11,84 +11,107 @@ import { FilterBar } from "../ui/FilterBar.tsx";
 import { useFilters } from "../ui/filters.ts";
 import { PageHeader, Section } from "../ui/layout.tsx";
 
-export function EventsPage() {
-  const q = useApi<EventSummary[]>("/events");
-  const filters = useFilters(eventFilterDefs(q.data ?? []), eventSearchText);
-  if (q.isPending) return <Loading />;
-  if (q.error) return <LoadError error={q.error} />;
-  const rows = filters.apply(q.data);
-  return (
-    <>
-      <PageHeader title="Calendar" />
-      <FilterBar filters={filters} searchLabel="Search events" count={`${rows.length} event${rows.length === 1 ? "" : "s"}`} />
-      <EventTable events={rows} showCampaign />
-    </>
-  );
-}
+/** What's typed in a row's cells, by cell name. */
+type Cells = Readonly<Record<string, string>>;
+
+/** A row that was saved here, with the values it was saved with. */
+type SavedRow = { row: CloseOutRow; cells: Cells };
+
+/*
+  Typed but unsaved values, by event. They outlive the rows, which unmount when a filter hides
+  them, and the page, so looking something up elsewhere doesn't lose them.
+*/
+const keptEdits = new Map<number, Cells>();
 
 export function CloseOutPage() {
   const q = useApi<CloseOutRow[]>("/close-out");
-  const [saved, setSaved] = useState<Map<number, CloseOutRow>>(new Map());
+  const [saved, setSaved] = useState<ReadonlyMap<number, SavedRow>>(new Map());
+  const [edits, setEdits] = useState<ReadonlyMap<number, Cells>>(() => new Map(keptEdits));
   const waiting = q.data ?? [];
   // Rows stay in place after saving (marked saved) so the coordinator keeps their position while working down the list.
-  const rows = [...waiting, ...[...saved.values()].filter((r) => !waiting.some((x) => x.id === r.id))].sort(
+  const rows = [...waiting, ...[...saved.values()].map((s) => s.row).filter((r) => !waiting.some((x) => x.id === r.id))].sort(
     (a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time) || a.id - b.id,
   );
   const filters = useFilters(eventFilterDefs(rows, ["campaign", "client", "location", "date"]), eventSearchText);
+  const unsaved = waiting.filter((r) => edits.has(r.id) && !saved.has(r.id)).length;
+  useLeaveWarning(unsaved > 0);
   if (q.isPending) return <Loading />;
   if (q.error) return <LoadError error={q.error} />;
   const shown = filters.apply(rows);
-  const left = filters.apply(waiting).length;
+  const left = filters.apply(waiting).filter((r) => !saved.has(r.id)).length;
 
   const groups = new Map<number, CloseOutRow[]>();
   for (const r of shown) groups.set(r.campaign_id, [...(groups.get(r.campaign_id) ?? []), r]);
 
+  const writeEdits = (id: number, cells: Cells | null) => {
+    if (cells) keptEdits.set(id, cells);
+    else keptEdits.delete(id);
+    setEdits(new Map(keptEdits));
+  };
+  const onEdit = (id: number, cell: string, value: string) => writeEdits(id, { ...keptEdits.get(id), [cell]: value });
+  const onSaved = (row: CloseOutRow, cells: Cells) => {
+    setSaved((s) => new Map(s).set(row.id, { row, cells }));
+    writeEdits(row.id, null);
+  };
+
+  // People come here from one campaign's steps with the campaign filter set, and go back the same way.
+  const campaignFilter = filters.values.campaign;
+  const only = campaignFilter?.kind === "multi" && campaignFilter.values.length === 1 ? campaignFilter.values[0] : null;
+  const campaign = rows.find((r) => String(r.campaign_id) === only);
+  const back = campaign ? { to: `/campaigns/${campaign.campaign_id}`, label: campaign.campaign_name } : { to: "/calendar", label: "Calendar" };
+
   return (
     <>
-      <PageHeader title="Close out" />
-      <FilterBar filters={filters} searchLabel="Search events" count={`${left} to close out`} />
+      <PageHeader title="Close out" back={back} />
+      <FilterBar filters={filters} searchLabel="Search events" count={`${left} to close out${unsaved > 0 ? `, ${unsaved} unsaved` : ""}`} />
       {shown.length === 0 && <Empty>{rows.length === 0 ? "No events are waiting for results." : "No events match."}</Empty>}
-      <div className="stack">
-        {[...groups.values()].map((list) => (
-          <Section key={list[0].campaign_id} title={list[0].campaign_name} actions={<span className="muted">{list[0].client_name}</span>}>
-            <CampaignGrid rows={list} saved={saved} onSaved={(row) => setSaved((s) => new Map(s).set(row.id, row))} />
-          </Section>
-        ))}
-      </div>
+      {[...groups.values()].map((list) => (
+        <Section key={list[0].campaign_id} title={list[0].campaign_name} actions={<span className="muted">{list[0].client_name}</span>}>
+          <CampaignGrid rows={list} saved={saved} edits={edits} onEdit={onEdit} onSaved={onSaved} />
+        </Section>
+      ))}
     </>
   );
 }
 
-type RowDraft = {
-  hours: Record<number, string>;
-  expenses: Record<ExpenseCategory, string>;
-  left: Record<number, string>;
-  interactions: string;
-  samples: string;
-  leads: string;
-  sales: string;
-  notes: string;
-};
-
-const toDraft = (r: CloseOutRow): RowDraft => ({
-  hours: Object.fromEntries(r.assignments.map((a) => [a.id, a.actual_hours?.toString() ?? ""])),
-  expenses: Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c, r.expenses[c] ? String(r.expenses[c]) : ""])) as Record<ExpenseCategory, string>,
-  left: Object.fromEntries(r.items.map((i) => [i.item_id, i.quantity_left?.toString() ?? ""])),
-  interactions: r.results?.interactions?.toString() ?? "",
-  samples: r.results?.samples?.toString() ?? "",
-  leads: r.results?.leads?.toString() ?? "",
-  sales: r.results?.sales?.toString() ?? "",
-  notes: r.notes,
-});
+/** Asks before a reload or closed tab throws away typed values. */
+function useLeaveWarning(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [active]);
+}
 
 const RESULT_FIELDS = ["interactions", "samples", "leads", "sales"] as const;
 const RESULT_LABEL: Record<(typeof RESULT_FIELDS)[number], string> = { ...GOAL_LABEL, sales: "Sales $" };
+const NOTES = "notes";
+const hoursCell = (assignmentId: number) => `hours-${assignmentId}`;
+const expenseCell = (category: string) => `expense-${category}`;
+const leftCell = (itemId: number) => `left-${itemId}`;
+
+const toCells = (r: CloseOutRow): Cells =>
+  Object.fromEntries([
+    ...r.assignments.map((a) => [hoursCell(a.id), a.actual_hours?.toString() ?? ""]),
+    ...EXPENSE_CATEGORIES.map((c) => [expenseCell(c), r.expenses[c] ? String(r.expenses[c]) : ""]),
+    ...r.items.map((i) => [leftCell(i.item_id), i.quantity_left?.toString() ?? ""]),
+    ...RESULT_FIELDS.map((f) => [f, r.results?.[f]?.toString() ?? ""]),
+    [NOTES, r.notes],
+  ]);
 
 const isNonNegative = (s: string) => s.trim() === "" || (Number.isFinite(Number(s)) && Number(s) >= 0);
 const isCount = (s: string) => s.trim() === "" || (Number.isInteger(Number(s)) && Number(s) >= 0);
 
+type EditHandlers = {
+  edits: ReadonlyMap<number, Cells>;
+  saved: ReadonlyMap<number, SavedRow>;
+  onEdit: (eventId: number, cell: string, value: string) => void;
+  onSaved: (row: CloseOutRow, cells: Cells) => void;
+};
+
 /** Spreadsheet-style close-out: arrow keys move between rows, Tab across, Enter saves a row. */
-function CampaignGrid({ rows, saved, onSaved }: { rows: CloseOutRow[]; saved: Map<number, CloseOutRow>; onSaved: (row: CloseOutRow) => void }) {
+function CampaignGrid({ rows, saved, edits, onEdit, onSaved }: EditHandlers & { rows: CloseOutRow[] }) {
   const items = rows[0].items;
   const goal: PrimaryGoal = rows[0].primary_goal;
   const gridId = `grid-${rows[0].campaign_id}`;
@@ -141,7 +164,17 @@ function CampaignGrid({ rows, saved, onSaved }: { rows: CloseOutRow[]; saved: Ma
         </thead>
         <tbody onKeyDown={onKeyDown}>
           {rows.map((r, i) => (
-            <GridRow key={r.id} row={r} index={i} goal={goal} saved={saved.has(r.id)} onSaved={() => onSaved(r)} gridId={gridId} />
+            <GridRow
+              key={r.id}
+              row={r}
+              index={i}
+              goal={goal}
+              cells={{ ...toCells(r), ...(saved.get(r.id)?.cells ?? edits.get(r.id)) }}
+              saved={saved.has(r.id)}
+              onEdit={(cell, value) => onEdit(r.id, cell, value)}
+              onSaved={(cells) => onSaved(r, cells)}
+              gridId={gridId}
+            />
           ))}
         </tbody>
       </table>
@@ -153,50 +186,52 @@ function GridRow({
   row,
   index,
   goal,
+  cells,
   saved,
+  onEdit,
   onSaved,
   gridId,
 }: {
   row: CloseOutRow;
   index: number;
   goal: PrimaryGoal;
+  cells: Cells;
   saved: boolean;
-  onSaved: () => void;
+  onEdit: (cell: string, value: string) => void;
+  onSaved: (cells: Cells) => void;
   gridId: string;
 }) {
-  const [d, setD] = useState(() => toDraft(row));
   const [error, setError] = useState<string | null>(null);
   const moveFocusAfterSave = useRef(false);
   const openEvent = useOpenEvent();
+  const hours = row.assignments.map((a) => cells[hoursCell(a.id)]);
+  const expenses = EXPENSE_CATEGORIES.map((c) => cells[expenseCell(c)]);
+  const left = row.items.map((i) => cells[leftCell(i.item_id)]);
   const save = useAction(() =>
     api(`/events/${row.id}/close-out`, {
       body: {
-        actual_hours: row.assignments.map((a) => ({ assignment_id: a.id, hours: d.hours[a.id]?.trim() ? Number(d.hours[a.id]) : null })),
-        expenses: Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c, Number(d.expenses[c] || 0)])),
-        quantity_left: row.items.filter((i) => d.left[i.item_id]?.trim()).map((i) => ({ item_id: i.item_id, quantity: Number(d.left[i.item_id]) })),
-        results: Object.fromEntries(RESULT_FIELDS.map((f) => [f, d[f].trim() === "" ? null : Number(d[f])])),
-        notes: d.notes,
+        actual_hours: row.assignments.map((a, i) => ({ assignment_id: a.id, hours: hours[i].trim() ? Number(hours[i]) : null })),
+        expenses: Object.fromEntries(EXPENSE_CATEGORIES.map((c, i) => [c, Number(expenses[i] || 0)])),
+        quantity_left: row.items.flatMap((item, i) => (left[i].trim() ? [{ item_id: item.item_id, quantity: Number(left[i]) }] : [])),
+        results: Object.fromEntries(RESULT_FIELDS.map((f) => [f, cells[f].trim() === "" ? null : Number(cells[f])])),
+        notes: cells[NOTES],
       },
     }),
   );
 
   const invalid = (key: string, value: string, count = false) => (count ? !isCount(value) : !isNonNegative(value)) || (key === goal && value.trim() === "");
-  const leftInvalid = (itemId: number) => {
-    const sent = row.items.find((i) => i.item_id === itemId)!.quantity_sent;
-    return !isCount(d.left[itemId] ?? "") || Number(d.left[itemId] || 0) > sent;
+  const leftInvalid = (item: CloseOutRow["items"][number]) => {
+    const value = cells[leftCell(item.item_id)];
+    return !isCount(value) || Number(value || 0) > item.quantity_sent;
   };
 
   const submit = () => {
     const problems: string[] = [];
-    if (d[goal].trim() === "") problems.push(`${RESULT_LABEL[goal]} is required`);
-    const allNumbers = [
-      ...Object.values(d.hours),
-      ...Object.values(d.expenses),
-      d.sales,
-    ].every(isNonNegative);
-    const allCounts = [d.interactions, d.samples, d.leads, ...Object.values(d.left)].every(isCount);
+    if (cells[goal].trim() === "") problems.push(`${RESULT_LABEL[goal]} is required`);
+    const allNumbers = [...hours, ...expenses, cells.sales].every(isNonNegative);
+    const allCounts = [cells.interactions, cells.samples, cells.leads, ...left].every(isCount);
     if (!allNumbers || !allCounts) problems.push("numbers must be zero or more, and counts whole numbers");
-    if (row.items.some((i) => leftInvalid(i.item_id))) problems.push("quantity left can't exceed quantity sent");
+    if (row.items.some(leftInvalid)) problems.push("quantity left can't exceed quantity sent");
     if (problems.length > 0) {
       setError(`${problems.join("; ")}.`);
       return;
@@ -205,7 +240,7 @@ function GridRow({
     save.mutate(undefined, {
       onSuccess: () => {
         moveFocusAfterSave.current = true;
-        onSaved();
+        onSaved(cells);
       },
     });
   };
@@ -222,8 +257,7 @@ function GridRow({
   // Text inputs with a numeric keyboard: native number inputs change values on arrow keys and scroll.
   const cell = (
     col: string,
-    value: string,
-    onChange: (v: string) => void,
+    name: string,
     label: string,
     opts: { invalid?: boolean; wide?: boolean; placeholder?: string } = {},
   ) => (
@@ -237,9 +271,9 @@ function GridRow({
       placeholder={opts.placeholder}
       aria-label={`${label}, ${row.location_name} ${row.date}`}
       aria-invalid={opts.invalid || undefined}
-      value={value}
+      value={cells[name]}
       disabled={saved}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => onEdit(name, e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
@@ -264,12 +298,12 @@ function GridRow({
           {row.assignments.length === 0 ? (
             <span className="small muted">No staff</span>
           ) : (
-            <div className="stack-tight">
+            <div className="stack-sm">
               {row.assignments.map((a, ai) => (
                 <label key={a.id} className="row row-end small">
                   <span className="muted">{a.staff_name.split(" ")[0]}</span>
-                  {cell(`h${ai}`, d.hours[a.id] ?? "", (v) => setD({ ...d, hours: { ...d.hours, [a.id]: v } }), `Actual hours for ${a.staff_name}`, {
-                    invalid: !isNonNegative(d.hours[a.id] ?? ""),
+                  {cell(`h${ai}`, hoursCell(a.id), `Actual hours for ${a.staff_name}`, {
+                    invalid: !isNonNegative(hours[ai]),
                     placeholder: String(a.scheduled_hours),
                   })}
                 </label>
@@ -277,29 +311,25 @@ function GridRow({
             </div>
           )}
         </td>
-        {EXPENSE_CATEGORIES.map((c) => (
+        {EXPENSE_CATEGORIES.map((c, i) => (
           <td key={c} className="num">
-            {cell(c, d.expenses[c], (v) => setD({ ...d, expenses: { ...d.expenses, [c]: v } }), `${EXPENSE_CATEGORY_LABEL[c]} expenses`, {
-              invalid: !isNonNegative(d.expenses[c]),
-            })}
+            {cell(c, expenseCell(c), `${EXPENSE_CATEGORY_LABEL[c]} expenses`, { invalid: !isNonNegative(expenses[i]) })}
           </td>
         ))}
         {row.items.map((i) => (
           <td key={i.item_id} className="num">
             <div className="stack-tight">
-              {cell(`i${i.item_id}`, d.left[i.item_id] ?? "", (v) => setD({ ...d, left: { ...d.left, [i.item_id]: v } }), `${i.item_name} left`, {
-                invalid: leftInvalid(i.item_id),
-              })}
+              {cell(`i${i.item_id}`, leftCell(i.item_id), `${i.item_name} left`, { invalid: leftInvalid(i) })}
               <span className="small muted">of {i.quantity_sent}</span>
             </div>
           </td>
         ))}
         {RESULT_FIELDS.map((f) => (
           <td key={f} className="num">
-            {cell(f, d[f], (v) => setD({ ...d, [f]: v }), RESULT_LABEL[f], { invalid: invalid(f, d[f], f !== "sales") && (f !== goal || error != null) })}
+            {cell(f, f, RESULT_LABEL[f], { invalid: invalid(f, cells[f], f !== "sales") && (f !== goal || error != null) })}
           </td>
         ))}
-        <td>{cell("notes", d.notes, (v) => setD({ ...d, notes: v }), "Notes", { wide: true })}</td>
+        <td>{cell(NOTES, NOTES, "Notes", { wide: true })}</td>
         <td>
           {saved ? (
             <span id={`saved-${row.id}`} tabIndex={-1} className="small muted">

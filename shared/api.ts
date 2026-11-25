@@ -22,6 +22,9 @@ export type AppConfig = {
   google_client_id: string | null;
 };
 
+/** What every page needs about the agency. `today` is the agency's calendar date, which can differ from the browser's. */
+export type AgencyContext = Pick<Agency, "name" | "timezone" | "logo_data_url"> & { today: string };
+
 export type Client = { id: number; name: string; contact_name: string; contact_email: string };
 
 export type Campaign = {

@@ -1,5 +1,5 @@
 import express from "express";
-import type { AppConfig } from "../shared/api.ts";
+import type { AgencyContext, AppConfig } from "../shared/api.ts";
 import { migrate, one, pool } from "./db.ts";
 import { sendDueReminders } from "./email.ts";
 import { errorHandler, HttpError } from "./http.ts";
@@ -56,7 +56,11 @@ app.use("/api", (req, _res, next) => {
 });
 
 app.get("/api/agency", async (_req, res) => {
-  res.json(await one<{ name: string; logo_data_url: string | null }>("select name, logo_data_url from agency where id = 1"));
+  res.json(
+    await one<AgencyContext>(
+      "select name, timezone, logo_data_url, to_char(now() at time zone timezone, 'YYYY-MM-DD') as today from agency where id = 1",
+    ),
+  );
 });
 
 /** Settings the browser needs at runtime. Only public values belong here. */
