@@ -1,6 +1,6 @@
 import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { Popover as BasePopover } from "@base-ui/react/popover";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useRef } from "react";
 import { Link, type LinkProps } from "react-router";
 import { POPUP_POSITION, usePortalContainer } from "./portal.tsx";
 
@@ -46,9 +46,19 @@ export type MenuItem =
 /** A dropdown of actions and links. `trigger` must render a button. */
 export function Menu({ trigger, items, align = "end" }: { trigger: ReactElement; items: MenuItem[]; align?: "start" | "end" }) {
   const container = usePortalContainer();
+  const button = useRef<HTMLButtonElement>(null);
+  // Runs once the menu is gone and its button has focus again, so a dialog opened from here returns focus to the button.
+  const chosen = useRef<(() => void) | null>(null);
+  const runChosen = () => {
+    const run = chosen.current;
+    if (!run) return;
+    chosen.current = null;
+    button.current?.focus();
+    run();
+  };
   return (
-    <BaseMenu.Root modal={false}>
-      <BaseMenu.Trigger render={trigger} />
+    <BaseMenu.Root modal={false} onOpenChangeComplete={(open) => !open && runChosen()}>
+      <BaseMenu.Trigger ref={button} render={trigger} />
       <BaseMenu.Portal container={container}>
         <BaseMenu.Positioner {...POPUP_POSITION} align={align}>
           <BaseMenu.Popup className="popup popup-list">
@@ -70,7 +80,9 @@ export function Menu({ trigger, items, align = "end" }: { trigger: ReactElement;
                       className="option"
                       data-danger={item.tone === "danger" || undefined}
                       disabled={item.disabled}
-                      onClick={item.onSelect}
+                      onClick={() => {
+                        chosen.current = item.onSelect;
+                      }}
                     >
                       {item.icon}
                       <span className="option-label">{item.label}</span>

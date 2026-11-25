@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "./controls.tsx";
 import { CloseIcon } from "./icons.tsx";
 import { PortalProvider } from "./portal.tsx";
@@ -43,6 +43,9 @@ export function Dialog({
     }
     if (!open && el.open) el.close();
   }, [el, open]);
+
+  // Closing before it leaves the page lets the browser put focus back where it was.
+  useLayoutEffect(() => () => el?.close(), [el]);
 
   // Escape closes an open popup first. Preventing the default stops the browser from also closing the dialog.
   const onKeyDownCapture = (e: KeyboardEvent) => {
