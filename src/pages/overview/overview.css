@@ -401,12 +401,6 @@
   position: absolute;
   inset: 0 var(--space-2) auto;
   border-top: 1px solid var(--border);
-  transition: opacity 120ms ease-out;
-}
-
-.attention-group:has(.tile-link:is(:hover, :focus-visible))::before,
-.attention-group:has(.tile-link:is(:hover, :focus-visible)) + .attention-group::before {
-  opacity: 0;
 }
 
 .attention-kind {

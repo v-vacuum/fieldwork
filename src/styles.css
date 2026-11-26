@@ -558,11 +558,6 @@ input[type="checkbox"]:not(.peer):disabled {
   background: var(--hover);
 }
 
-.table tbody tr:is([data-clickable="true"]:hover, [data-clickable="true"]:focus-within, [data-selected="true"]) td,
-.table tbody tr:has(+ tr:is([data-clickable="true"]:hover, [data-clickable="true"]:focus-within, [data-selected="true"])) td {
-  border-bottom-color: transparent;
-}
-
 .table :is(a, .link-button):not(.button) {
   text-decoration: none;
 }
@@ -736,11 +731,6 @@ input[type="checkbox"]:not(.peer):disabled {
 
 .list-link:hover {
   background: var(--surface);
-}
-
-.list > li:has(.list-link:is(:hover, :focus-visible)),
-.list > li:has(+ li .list-link:is(:hover, :focus-visible)) {
-  border-bottom-color: transparent;
 }
 
 .empty {

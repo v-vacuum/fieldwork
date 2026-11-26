@@ -660,13 +660,6 @@
   border-top: 1px solid var(--border);
 }
 
-.cal-day-list > li:hover,
-.cal-day-list > li:focus-within,
-.cal-day-list > li:hover + li,
-.cal-day-list > li:focus-within + li {
-  border-top-color: transparent;
-}
-
 .cal-row {
   padding: var(--space-3) var(--space-4);
   border: 0;

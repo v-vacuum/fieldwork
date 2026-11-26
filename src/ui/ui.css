@@ -441,14 +441,6 @@
   inset: -5px calc(-1 * var(--space-1)) auto;
   height: 1px;
   background: var(--border);
-  transition: opacity 100ms var(--ease-out);
-}
-
-.option[data-divided]:is(:hover, :focus-visible, :focus-within, [data-highlighted])::before,
-.option:is(:hover, :focus-visible, :focus-within, [data-highlighted]) + .option[data-divided]::before,
-.option:is(:hover, :focus-visible, :focus-within, [data-highlighted]) + .popup-separator,
-.popup-separator:has(+ .option:is(:hover, :focus-visible, :focus-within, [data-highlighted])) {
-  opacity: 0;
 }
 
 .option-list {

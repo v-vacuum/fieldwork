@@ -92,11 +92,6 @@
   border-top: 1px solid var(--border);
 }
 
-.store-list > li:has(.store-row:is(:hover, :focus-visible, [aria-pressed="true"])),
-.store-list > li:has(.store-row:is(:hover, :focus-visible, [aria-pressed="true"])) + li {
-  border-top-color: transparent;
-}
-
 .store-row {
   display: flex;
   align-items: flex-start;
