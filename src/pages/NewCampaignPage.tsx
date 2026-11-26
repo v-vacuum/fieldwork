@@ -11,6 +11,7 @@ import {
   type PrimaryGoal,
 } from "../../shared/domain.ts";
 import { api, useAction, useApi } from "../api.ts";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card.tsx";
 import { pct } from "../format.ts";
 import { Button, ButtonLink, Field, FormError, Input } from "../ui/controls.tsx";
 import { DatePicker } from "../ui/DatePicker.tsx";
@@ -199,13 +200,17 @@ export function CampaignFields({
 
 function FormGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="camp-form-group">
-      <legend className="sr-only">{title}</legend>
-      <span className="camp-form-title" aria-hidden="true">
-        {title}
-      </span>
-      <div className="camp-form-fields">{children}</div>
-    </fieldset>
+    <Card className="camp-form-group">
+      <fieldset className="contents">
+        <legend className="sr-only">{title}</legend>
+        <CardHeader className="p-0">
+          <CardTitle className="camp-form-title" aria-hidden="true">
+            {title}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="camp-form-fields p-0">{children}</CardContent>
+      </fieldset>
+    </Card>
   );
 }
 
@@ -221,7 +226,10 @@ export function NewCampaignPage() {
 
   return (
     <>
-      <PageHeader back={{ to: "/campaigns", label: "Campaigns" }} title="New campaign" />
+      <PageHeader
+        back={{ to: "/campaigns", label: "Campaigns" }}
+        title="New campaign"
+      />
       <form className="stack camp-new" onSubmit={submit}>
         <CampaignFields values={values} onChange={setValues} />
         <FormError error={create.error} />

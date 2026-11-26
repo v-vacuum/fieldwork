@@ -1,8 +1,9 @@
 import { Popover } from "@base-ui/react/popover";
-import { Tabs } from "@base-ui/react/tabs";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Badge } from "../components/ui/badge.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Tabs as ShadTabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs.tsx";
 import type { DateRange } from "../../shared/dates.ts";
-import { Button } from "./controls.tsx";
 import { DateRangePanel } from "./DatePicker.tsx";
 import { describeFilter, type FilterDef, type Filters, type FilterValue } from "./filters.ts";
 import { CloseIcon, FilterIcon } from "./icons.tsx";
@@ -132,30 +133,38 @@ function FilterMenu<T>({
     <Popover.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <Popover.Trigger
         render={
-          <Button className="filter-button" data-active={activeCount > 0 || undefined} aria-label={activeCount > 0 ? `Filters, ${activeCount} set` : "Filters"}>
+          <Button
+            variant="outline"
+            className="filter-button"
+            data-active={activeCount > 0 || undefined}
+            aria-label={activeCount > 0 ? `Filters, ${activeCount} set` : "Filters"}
+          >
             <FilterIcon aria-hidden="true" />
-            {activeCount > 0 && <span className="filter-badge tabular">{activeCount}</span>}
+            {activeCount > 0 && <Badge className="filter-badge tabular">{activeCount}</Badge>}
           </Button>
         }
       />
       <Popover.Portal container={container}>
         <Popover.Positioner {...POPUP_POSITION} align="start">
-          <Popover.Popup className="popup filter-menu" aria-label="Filters">
-            <Tabs.Root value={current} onValueChange={(key: string) => onCurrentChange(key)} orientation="vertical" className="filter-menu-body">
-              <Tabs.List className="filter-menu-list" activateOnFocus>
+          <Popover.Popup
+            className="popup filter-menu z-50 rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none"
+            aria-label="Filters"
+          >
+            <ShadTabs value={current} onValueChange={(key: string) => onCurrentChange(key)} orientation="vertical" className="filter-menu-body">
+              <TabsList className="filter-menu-list" activateOnFocus>
                 {filters.defs.map((def) => (
-                  <Tabs.Tab key={def.key} value={def.key} className="filter-menu-tab">
+                  <TabsTrigger key={def.key} value={def.key} className="filter-menu-tab">
                     <span className="option-label">{def.label}</span>
                     {filters.values[def.key] && <span className="filter-menu-value">{describeFilter(def, filters.values[def.key])}</span>}
-                  </Tabs.Tab>
+                  </TabsTrigger>
                 ))}
-              </Tabs.List>
+              </TabsList>
               {filters.defs.map((def) => (
-                <Tabs.Panel key={def.key} value={def.key} className="filter-menu-panel" aria-label={def.label} tabIndex={-1}>
+                <TabsContent key={def.key} value={def.key} className="filter-menu-panel" aria-label={def.label} tabIndex={-1}>
                   <FilterControl def={def} value={filters.values[def.key]} onChange={(next) => filters.set(def.key, next)} />
-                </Tabs.Panel>
+                </TabsContent>
               ))}
-            </Tabs.Root>
+            </ShadTabs>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

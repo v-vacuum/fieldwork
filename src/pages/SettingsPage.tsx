@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { Agency, EmailRecord } from "../../shared/api.ts";
 import { dateIn } from "../../shared/dates.ts";
 import { api, useAction, useApi } from "../api.ts";
+import { Alert, AlertDescription } from "../components/ui/alert.tsx";
+import { Card, CardAction, CardContent, CardDescription, CardHeader } from "../components/ui/card.tsx";
 import { stamp } from "../format.ts";
 import { Button, Field, FormError, Input } from "../ui/controls.tsx";
 import { type Column, LoadError, Loading, Table } from "../ui/data.tsx";
@@ -22,9 +24,9 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      <DemoReset />
       <AgencyForm agency={q.data} />
       <Outbox />
+      <DemoReset />
     </>
   );
 }
@@ -35,9 +37,14 @@ function DemoReset() {
   const reset = useAction(() => api("/demo/reset", { method: "POST" }));
   return (
     <Section title="Demo workspace">
-      <div>
-        <Button onClick={() => setConfirming(true)}>Reset demo data</Button>
-      </div>
+      <Card className="max-w-2xl" size="sm">
+        <CardHeader>
+          <CardDescription>Replace this workspace with the original demo campaigns, events, stores, staff, and emails.</CardDescription>
+          <CardAction>
+            <Button onClick={() => setConfirming(true)}>Reset demo data</Button>
+          </CardAction>
+        </CardHeader>
+      </Card>
       <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}
@@ -64,7 +71,11 @@ function DemoReset() {
           </>
         }
       >
-        <p>This replaces all campaigns, events, stores, staff and emails with the starting demo, for everyone with the link. It can’t be undone.</p>
+        <Alert variant="destructive">
+          <AlertDescription>
+            This replaces all campaigns, events, stores, staff and emails with the starting demo, for everyone with the link. It can’t be undone.
+          </AlertDescription>
+        </Alert>
         <FormError error={reset.error} />
       </Dialog>
     </Section>
@@ -91,49 +102,54 @@ function AgencyForm({ agency }: { agency: Agency }) {
 
   return (
     <Section title="Agency">
-      <form
-        className="stack narrow"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate(undefined, { onSuccess: () => toast("Settings saved.") });
-        }}
-      >
-        <Field label="Agency name">
-          {(p) => <Input {...p} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
-        </Field>
-        <Field label="Time zone">
-          {(p) => (
-            <Combobox
-              {...p}
-              required
-              searchLabel="Search time zones"
-              options={TIMEZONE_OPTIONS}
-              value={form.timezone}
-              onChange={(timezone) => setForm({ ...form, timezone })}
-            />
-          )}
-        </Field>
-        <Field label="Reply email" hint="Store contacts reply here">
-          {(p) => <Input {...p} type="email" value={form.reply_email} onChange={(e) => setForm({ ...form, reply_email: e.target.value })} />}
-        </Field>
-        <Field label="Logo" hint="PNG, JPG or SVG under 200 KB" error={logoError}>
-          {(p) => <Input {...p} type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(e) => onLogo(e.target.files?.[0])} />}
-        </Field>
-        {form.logo_data_url && (
-          <div className="row">
-            <img src={form.logo_data_url} alt="Current logo" className="report-logo" />
-            <Button variant="ghost" onClick={() => setForm({ ...form, logo_data_url: null })}>
-              Remove logo
-            </Button>
-          </div>
-        )}
-        <FormError error={save.error} />
-        <div>
-          <Button type="submit" variant="primary" disabled={save.isPending}>
-            Save settings
-          </Button>
-        </div>
-      </form>
+      <p className="text-sm text-muted-foreground">These details appear in booking emails and reports.</p>
+      <Card className="max-w-2xl shadow-sm">
+        <CardContent>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save.mutate(undefined, { onSuccess: () => toast("Settings saved.") });
+            }}
+          >
+            <Field label="Agency name">
+              {(p) => <Input {...p} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
+            </Field>
+            <Field label="Time zone">
+              {(p) => (
+                <Combobox
+                  {...p}
+                  required
+                  searchLabel="Search time zones"
+                  options={TIMEZONE_OPTIONS}
+                  value={form.timezone}
+                  onChange={(timezone) => setForm({ ...form, timezone })}
+                />
+              )}
+            </Field>
+            <Field label="Reply email" hint="Store contacts reply here">
+              {(p) => <Input {...p} type="email" value={form.reply_email} onChange={(e) => setForm({ ...form, reply_email: e.target.value })} />}
+            </Field>
+            <Field label="Logo" hint="PNG, JPG or SVG under 200 KB" error={logoError}>
+              {(p) => <Input {...p} type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={(e) => onLogo(e.target.files?.[0])} />}
+            </Field>
+            {form.logo_data_url && (
+              <div className="row rounded-lg bg-muted/50 p-3">
+                <img src={form.logo_data_url} alt="Current logo" className="report-logo" />
+                <Button variant="ghost" onClick={() => setForm({ ...form, logo_data_url: null })}>
+                  Remove logo
+                </Button>
+              </div>
+            )}
+            <FormError error={save.error} />
+            <div>
+              <Button type="submit" variant="primary" disabled={save.isPending}>
+                Save settings
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </Section>
   );
 }

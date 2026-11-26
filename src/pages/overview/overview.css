@@ -44,7 +44,7 @@
   top: calc(var(--y) * (var(--row) + var(--gap)));
   width: calc(var(--w) * var(--col) - var(--gap));
   height: calc(var(--h) * (var(--row) + var(--gap)) - var(--gap));
-  border-radius: var(--radius);
+  border-radius: var(--radius-xl);
 }
 
 .bento-slot {
@@ -61,7 +61,8 @@
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
 }
 
 .tile[data-gesture] {
@@ -87,9 +88,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 40px;
-  padding: 0 var(--space-4);
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: 14px var(--space-4) 10px;
   user-select: none;
   cursor: grab;
 }
@@ -109,7 +110,7 @@
   gap: var(--space-2);
   min-width: 0;
   margin-inline-end: auto;
-  font-size: var(--size-md);
+  font-size: var(--size-lg);
   white-space: nowrap;
 }
 
@@ -155,11 +156,10 @@
   touch-action: none;
 }
 
-/* The whole header drags, so the grip only marks it and sits in the header's padding. */
+/* The whole header drags. The grip sits at the far edge so it never crowds the title. */
 .tile-grip {
-  position: absolute;
-  inset-inline-start: 0;
-  width: var(--space-4);
+  order: 1;
+  margin-inline-start: var(--space-1);
   cursor: inherit;
 }
 
@@ -229,9 +229,7 @@
   }
 
   .tile-grip {
-    position: static;
-    width: 24px;
-    margin-inline-start: calc(-1 * var(--space-2));
+    margin-inline-start: 0;
   }
 }
 
@@ -256,17 +254,18 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--space-2) var(--space-2);
+  padding: 0 var(--space-2) var(--space-3);
   container: tile / size;
 }
 
 .tile[data-variant="figure"] .tile-body {
   overflow: hidden auto;
-  padding: 0 var(--space-4) var(--space-3);
+  padding: 2px var(--space-4) var(--space-3);
 }
 
 .tile[data-variant="figure"] .tile-head {
-  min-height: 32px;
+  min-height: 42px;
+  padding-block: 11px 5px;
 }
 
 .tile[data-variant="figure"] h2 {
@@ -354,7 +353,7 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   padding: 0 var(--space-2) var(--space-2);
-  background: var(--bg);
+  background: var(--card);
 }
 
 .tile-chip {
@@ -385,6 +384,7 @@
 }
 
 .attention-group {
+  position: relative;
   display: grid;
   grid-template-columns: 188px minmax(0, 1fr);
   align-items: start;
@@ -393,7 +393,20 @@
 }
 
 .attention-group + .attention-group {
+  border-top: 0;
+}
+
+.attention-group + .attention-group::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--space-2) auto;
   border-top: 1px solid var(--border);
+  transition: opacity 120ms ease-out;
+}
+
+.attention-group:has(.tile-link:is(:hover, :focus-visible))::before,
+.attention-group:has(.tile-link:is(:hover, :focus-visible)) + .attention-group::before {
+  opacity: 0;
 }
 
 .attention-kind {
@@ -490,7 +503,7 @@
   display: flex;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
-  background: var(--bg);
+  background: var(--card);
   color: var(--text-muted);
   font-size: var(--size-sm);
 }
@@ -538,6 +551,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--space-2);
+  min-height: 32px;
 }
 
 .figure-value {
@@ -729,7 +743,7 @@
   top: 0;
   z-index: 1;
   padding: 0 var(--space-2) var(--space-1);
-  background: var(--bg);
+  background: var(--card);
   color: var(--text-muted);
   font-size: var(--size-sm);
 }
@@ -798,7 +812,7 @@
   grid-template-columns: minmax(96px, 36%) minmax(0, 1fr) 72px;
   align-items: center;
   column-gap: var(--space-3);
-  min-height: 42px;
+  min-height: 50px;
 }
 
 .margin-track {

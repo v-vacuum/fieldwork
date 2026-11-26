@@ -5,10 +5,10 @@ import { type GridProps, useDayDrag, useDayKeys } from "./grid.ts";
 import { dayNumber, fullDay, periodTitle, plural, weekdayLong, weekdayShort } from "./model.ts";
 
 /* Pixel heights that calendar.css gives these parts; keep the two in step. */
-const CELL_CHROME = 37;
-const CHIP = 38;
-const DENSE_CHIP = 22;
-const GAP = 2;
+const CELL_CHROME = 42;
+const CHIP = 40;
+const DENSE_CHIP = 24;
+const GAP = 4;
 
 const stackHeight = (count: number, each: number) => count * (each + GAP) - GAP;
 

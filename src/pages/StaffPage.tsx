@@ -79,8 +79,18 @@ export function StaffPage() {
 
   return (
     <>
-      <PageHeader title="Staff" actions={<Button variant="primary" onClick={() => setEditing("new")}><PlusIcon aria-hidden="true" />Add staff</Button>} />
-      <Table columns={columns} rows={q.data} rowKey={(s) => s.id} onRowClick={setEditing} caption="Staff" empty="Add your brand ambassadors and their hourly rates." />
+      <PageHeader
+        title="Staff"
+        actions={
+          <Button variant="primary" onClick={() => setEditing("new")}>
+            <PlusIcon aria-hidden="true" />
+            Add staff
+          </Button>
+        }
+      />
+      <Section title="Team">
+        <Table columns={columns} rows={q.data} rowKey={(s) => s.id} onRowClick={setEditing} caption="Staff" empty="Add your brand ambassadors and their hourly rates." />
+      </Section>
       <Section title="Upcoming shifts">
         <FilterBar filters={filters} searchLabel="Search shifts" count={`${shownShifts.length} shift${shownShifts.length === 1 ? "" : "s"}`} />
         <Table

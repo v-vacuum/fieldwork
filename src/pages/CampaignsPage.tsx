@@ -7,7 +7,7 @@ import { LoadError, Loading, useSelection } from "../ui/data.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
 import { type FilterDef, useFilters } from "../ui/filters.ts";
 import { CompareIcon, PlusIcon } from "../ui/icons.tsx";
-import { PageHeader } from "../ui/layout.tsx";
+import { PageHeader, Section } from "../ui/layout.tsx";
 import { numberBounds, PERCENT_UNIT } from "../ui/RangeSlider.tsx";
 import { SelectionBar } from "../ui/SelectionBar.tsx";
 import { CAMPAIGN_TONE } from "../ui/tones.ts";
@@ -91,8 +91,10 @@ export function CampaignsPage() {
           </ButtonLink>
         }
       />
-      <FilterBar filters={filters} searchLabel="Search campaigns" count={plural(rows.length, "campaign")} />
-      <CampaignTable campaigns={rows} selection={selection} empty={campaigns.data.length === 0 ? "No campaigns yet" : "No campaigns match"} />
+      <Section title="All campaigns">
+        <FilterBar filters={filters} searchLabel="Search campaigns" count={plural(rows.length, "campaign")} />
+        <CampaignTable campaigns={rows} selection={selection} empty={campaigns.data.length === 0 ? "No campaigns yet" : "No campaigns match"} />
+      </Section>
       <SelectionBar count={count} noun="campaign" onClear={selection.clear}>
         <Button variant="primary" disabled={count < 2} onClick={() => navigate(`/compare?ids=${[...selection.selected].join(",")}`)}>
           <CompareIcon aria-hidden="true" />

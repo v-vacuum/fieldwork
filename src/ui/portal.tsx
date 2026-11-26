@@ -13,7 +13,7 @@ const EDGE_PADDING = 8;
 
 /** Shared placement for every popup: fixed, so it isn't clipped by scrolling containers or dialogs. */
 export const POPUP_POSITION = {
-  className: "popup-positioner",
+  className: "popup-positioner isolate z-50",
   positionMethod: "fixed",
   sideOffset: 4,
   collisionPadding: EDGE_PADDING,

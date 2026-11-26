@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../components/ui/input-group.tsx";
 import { cx } from "./cx.ts";
 import { CloseIcon, SearchIcon } from "./icons.tsx";
 
@@ -37,13 +38,15 @@ export function SearchInput({
   }, []);
 
   return (
-    <div className={cx("control-group search-input", className)}>
-      <SearchIcon className="control-lead" aria-hidden="true" />
-      <input
+    <InputGroup className={cx("search-input", className)}>
+      <InputGroupAddon className="search-input-icon" aria-hidden="true">
+        <SearchIcon />
+      </InputGroupAddon>
+      <InputGroupInput
         ref={input}
         type="text"
         role="searchbox"
-        className="control"
+        className="search-input-control"
         aria-label={label}
         aria-keyshortcuts={SHORTCUT}
         placeholder={placeholder}
@@ -59,9 +62,9 @@ export function SearchInput({
         }}
       />
       {value ? (
-        <button
-          type="button"
-          className="control-adornment"
+        <InputGroupButton
+          size="icon-sm"
+          className="search-input-clear"
           aria-label="Clear search"
           onClick={() => {
             onChange("");
@@ -69,12 +72,14 @@ export function SearchInput({
           }}
         >
           <CloseIcon aria-hidden="true" />
-        </button>
+        </InputGroupButton>
       ) : (
-        <kbd className="control-kbd" aria-hidden="true">
-          {SHORTCUT}
-        </kbd>
+        <InputGroupAddon className="search-input-shortcut" align="inline-end">
+          <kbd className="control-kbd" aria-hidden="true">
+            {SHORTCUT}
+          </kbd>
+        </InputGroupAddon>
       )}
-    </div>
+    </InputGroup>
   );
 }

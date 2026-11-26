@@ -1,5 +1,6 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useEffect, useRef, useState } from "react";
+import { InputGroup, InputGroupButton } from "../components/ui/input-group.tsx";
 import { parseTimeInput } from "../../shared/dates.ts";
 import { cx } from "./cx.ts";
 import { CheckIcon, ClockIcon } from "./icons.tsx";
@@ -78,11 +79,12 @@ export function TimePicker({
       }}
       disabled={disabled}
     >
-      <div className={cx("control-group", className)}>
+      <InputGroup className={cx("w-full", className)}>
         <Autocomplete.Input
           id={id}
           ref={input}
-          className="control"
+          data-slot="input-group-control"
+          className="h-8 min-w-0 flex-1 rounded-none border-0 bg-transparent px-2.5 py-1 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
           required={required}
           autoComplete="off"
           onFocus={(e) => e.currentTarget.select()}
@@ -93,16 +95,26 @@ export function TimePicker({
           {...aria}
           aria-invalid={aria["aria-invalid"] ?? (invalid || undefined)}
         />
-        <Autocomplete.Trigger className="control-adornment" aria-label="Show times" tabIndex={-1}>
+        <Autocomplete.Trigger
+          render={<InputGroupButton size="icon-xs" aria-label="Show times" tabIndex={-1} />}
+        >
           <ClockIcon aria-hidden="true" />
         </Autocomplete.Trigger>
-      </div>
+      </InputGroup>
       <Autocomplete.Portal container={container}>
         <Autocomplete.Positioner {...POPUP_POSITION} align="start">
-          <Autocomplete.Popup ref={popup} className="popup popup-list">
+          <Autocomplete.Popup
+            ref={popup}
+            className="popup popup-list z-50 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none"
+          >
             <Autocomplete.List>
               {(time: string) => (
-                <Autocomplete.Item key={time} value={time} className="option tabular" data-time={time}>
+                <Autocomplete.Item
+                  key={time}
+                  value={time}
+                  className="option tabular relative flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                  data-time={time}
+                >
                   <span className="option-label">{time}</span>
                   {time === value && (
                     <span className="option-check">

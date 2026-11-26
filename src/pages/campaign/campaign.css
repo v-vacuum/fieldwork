@@ -40,11 +40,12 @@
 }
 
 .camp-next {
-  border-radius: var(--radius-popup);
-  background: var(--popup);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
   box-shadow:
-    0 0 0 1px var(--border-strong),
-    var(--shadow-raised);
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 8px 24px rgb(0 0 0 / 0.04);
   overflow: hidden;
 }
 
@@ -532,25 +533,28 @@
 /* Campaign form */
 
 .camp-new {
-  gap: var(--space-6);
-  max-width: 800px;
+  gap: var(--space-5);
+  max-width: 760px;
 }
 
 .camp-form {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-4);
 }
 
 .camp-form-group {
-  display: grid;
-  grid-template-columns: 144px minmax(0, 1fr);
-  gap: var(--space-3) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   min-width: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
 }
 
 .camp-form-title {
@@ -566,13 +570,7 @@
 }
 
 .camp-form-actions {
-  padding-inline-start: calc(144px + var(--space-5));
-}
-
-@container (max-width: 600px) {
-  .camp-form-group {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  padding-inline-start: 0;
 }
 
 @media (max-width: 760px) {

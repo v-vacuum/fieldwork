@@ -1,5 +1,6 @@
 import { Slider } from "@base-ui/react/slider";
 import { useState } from "react";
+import { InputGroup, InputGroupInput, InputGroupText } from "../components/ui/input-group.tsx";
 
 /** Null leaves that end open. */
 export type NumberRange = { min: number | null; max: number | null };
@@ -57,6 +58,7 @@ export function RangeSlider({
   return (
     <div className="range-slider" role="group" aria-label={label}>
       <Slider.Root
+        className="data-horizontal:w-full"
         min={min}
         max={max}
         step={step}
@@ -69,11 +71,21 @@ export function RangeSlider({
         }}
         thumbAlignment="edge"
       >
-        <Slider.Control className="slider-control">
-          <Slider.Track className="slider-track">
-            <Slider.Indicator className="slider-fill" />
-            <Slider.Thumb index={0} className="slider-thumb" aria-label={`Minimum ${label.toLowerCase()}`} getAriaValueText={(_, v) => formatUnit(v, unit)} />
-            <Slider.Thumb index={1} className="slider-thumb" aria-label={`Maximum ${label.toLowerCase()}`} getAriaValueText={(_, v) => formatUnit(v, unit)} />
+        <Slider.Control className="slider-control relative flex w-full touch-none items-center select-none">
+          <Slider.Track className="slider-track relative grow overflow-hidden rounded-full bg-muted select-none">
+            <Slider.Indicator className="slider-fill h-full bg-primary select-none" />
+            <Slider.Thumb
+              index={0}
+              className="slider-thumb relative block size-3 shrink-0 rounded-full border border-ring bg-background ring-ring/50 transition-[color,box-shadow] select-none hover:ring-3 focus-visible:ring-3 focus-visible:outline-none"
+              aria-label={`Minimum ${label.toLowerCase()}`}
+              getAriaValueText={(_, v) => formatUnit(v, unit)}
+            />
+            <Slider.Thumb
+              index={1}
+              className="slider-thumb relative block size-3 shrink-0 rounded-full border border-ring bg-background ring-ring/50 transition-[color,box-shadow] select-none hover:ring-3 focus-visible:ring-3 focus-visible:outline-none"
+              aria-label={`Maximum ${label.toLowerCase()}`}
+              getAriaValueText={(_, v) => formatUnit(v, unit)}
+            />
           </Slider.Track>
         </Slider.Control>
       </Slider.Root>
@@ -125,9 +137,9 @@ function NumberEntry({
     else if (Number.isFinite(n)) onCommit(n / scale);
   };
   return (
-    <div className="control number-entry">
-      {prefix && <span aria-hidden="true">{prefix}</span>}
-      <input
+    <InputGroup className="control number-entry">
+      {prefix && <InputGroupText aria-hidden="true">{prefix}</InputGroupText>}
+      <InputGroupInput
         type="text"
         inputMode="decimal"
         aria-label={label}
@@ -139,7 +151,7 @@ function NumberEntry({
           if (e.key === "Enter") commit();
         }}
       />
-      {suffix && <span aria-hidden="true">{suffix}</span>}
-    </div>
+      {suffix && <InputGroupText aria-hidden="true">{suffix}</InputGroupText>}
+    </InputGroup>
   );
 }

@@ -152,25 +152,18 @@
   cursor: not-allowed;
 }
 
-.control-lead {
-  position: absolute;
-  top: calc((var(--control) - var(--icon)) / 2);
-  left: var(--space-2);
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
 .control-kbd {
-  position: absolute;
-  top: calc((var(--control) - 18px) / 2);
-  right: var(--space-2);
+  display: grid;
+  place-items: center;
   min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: calc(var(--radius) - 3px);
   color: var(--text-muted);
   font: inherit;
   font-size: var(--size-sm);
-  line-height: 16px;
+  line-height: 1;
   text-align: center;
   pointer-events: none;
 }
@@ -186,8 +179,41 @@
   margin-top: var(--space-1);
 }
 
-.search-input > .control {
-  padding-left: 32px;
+.search-input {
+  height: var(--control);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.search-input-icon {
+  flex: none;
+  padding: 0 0 0 var(--space-3);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-input-control {
+  height: 100%;
+  padding: 0 var(--space-2);
+  font-size: var(--size-md);
+}
+
+.search-input-clear {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-right: 1px;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--text-muted);
+}
+
+.search-input-clear:hover {
+  color: var(--text);
+}
+
+.search-input-shortcut {
+  flex: none;
+  padding: 0 var(--space-2) 0 0;
 }
 
 /* Select triggers */
@@ -415,6 +441,14 @@
   inset: -5px calc(-1 * var(--space-1)) auto;
   height: 1px;
   background: var(--border);
+  transition: opacity 100ms var(--ease-out);
+}
+
+.option[data-divided]:is(:hover, :focus-visible, :focus-within, [data-highlighted])::before,
+.option:is(:hover, :focus-visible, :focus-within, [data-highlighted]) + .option[data-divided]::before,
+.option:is(:hover, :focus-visible, :focus-within, [data-highlighted]) + .popup-separator,
+.popup-separator:has(+ .option:is(:hover, :focus-visible, :focus-within, [data-highlighted])) {
+  opacity: 0;
 }
 
 .option-list {
@@ -708,19 +742,23 @@
 /* Filter bar */
 
 .filter-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(220px, min(30vw, 320px)) auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2);
-  height: var(--control);
+  column-gap: var(--space-2);
+  row-gap: var(--space-2);
+  min-height: var(--control);
 }
 
 .filter-search {
-  flex: 0 1 clamp(180px, 18vw, 260px);
+  width: 100%;
 }
 
 .filter-button {
   flex: none;
-  min-width: 36px;
+  width: var(--control);
+  min-width: var(--control);
+  height: var(--control);
   padding: 0 var(--space-2);
   gap: var(--space-1);
 }
@@ -742,12 +780,11 @@
 }
 
 .filter-state {
-  flex: 1;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  height: var(--control);
+  min-height: var(--control);
 }
 
 .filter-count {
@@ -757,10 +794,12 @@
 }
 
 .filter-end {
-  flex: none;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  min-width: max-content;
 }
 
 .filter-tags {
@@ -933,12 +972,12 @@
 .selection-bar {
   position: fixed;
   bottom: var(--space-5);
-  left: calc((100vw + var(--sidebar)) / 2);
+  left: calc((100vw + var(--sidebar-width)) / 2);
   z-index: 5;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  max-width: calc(100vw - var(--sidebar) - 2 * var(--space-4));
+  max-width: calc(100vw - var(--sidebar-width) - 2 * var(--space-4));
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   border-radius: var(--radius-popup);
   background: var(--popup);
@@ -1012,18 +1051,21 @@
   }
 
   .filter-bar {
-    flex-wrap: wrap;
-    height: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .filter-search {
-    flex: 1 1 0;
+  .filter-state,
+  .filter-end {
+    grid-column: 1 / -1;
   }
 
-  /* The tags get their own line, always there, so setting a filter still moves nothing. */
   .filter-state {
-    flex: 1 0 100%;
-    order: 1;
+    min-height: 28px;
+  }
+
+  .filter-end {
+    justify-content: flex-start;
+    min-width: 0;
   }
 
   .filter-menu-body {

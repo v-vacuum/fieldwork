@@ -1,5 +1,17 @@
 import { type ReactNode, useState } from "react";
 import { Link, type LinkProps } from "react-router";
+import { Badge as ShadBadge } from "../components/ui/badge.tsx";
+import { Progress } from "../components/ui/progress.tsx";
+import {
+  Table as ShadTable,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../components/ui/table.tsx";
 import {
   ATTENTION_LABEL,
   type AttentionKind,
@@ -115,39 +127,40 @@ export function Table<T, K extends RowKey = number>({
   };
   return (
     <div className="table-wrap" tabIndex={0} role="region" aria-label={caption ?? "Table"}>
-      <table className="table">
-        {caption && <caption className="sr-only">{caption}</caption>}
-        <thead>
-          <tr>
+      <ShadTable className="table">
+        {caption && <TableCaption className="sr-only">{caption}</TableCaption>}
+        <TableHeader>
+          <TableRow>
             {selection && (
-              <th scope="col" className="check-cell">
+              <TableHead scope="col" className="check-cell">
                 <SelectAll selection={selection} keys={rows.map(rowKey)} />
-              </th>
+              </TableHead>
             )}
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={c.numeric ? "num" : undefined}>
+              <TableHead key={c.key} scope="col" className={c.numeric ? "num" : undefined}>
                 {c.header}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row, i) => (
-            <tr
+            <TableRow
               key={rowKey(row)}
               data-clickable={clickable ? "true" : undefined}
               data-selected={selection?.selected.has(rowKey(row)) || undefined}
+              data-state={selection?.selected.has(rowKey(row)) ? "selected" : undefined}
               onClick={
                 onRowClick && !hasPrimary
                   ? (e) => {
-                      if ((e.target as HTMLElement).closest("a, button, input, select, label")) return;
+                      if (e.target instanceof Element && e.target.closest("a, button, input, select, label")) return;
                       onRowClick(row);
                     }
                   : undefined
               }
             >
               {selection && (
-                <td className="check-cell">
+                <TableCell className="check-cell">
                   <label className="check-hit">
                     <input
                       type="checkbox"
@@ -156,29 +169,29 @@ export function Table<T, K extends RowKey = number>({
                       onChange={() => selection.toggle(rowKey(row))}
                     />
                   </label>
-                </td>
+                </TableCell>
               )}
               {columns.map((c) => (
-                <td key={c.key} className={c.numeric ? "num" : undefined}>
+                <TableCell key={c.key} className={c.numeric ? "num" : undefined}>
                   {cellContent(c, row)}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
+        </TableBody>
         {hasFooter && (
-          <tfoot>
-            <tr>
-              {selection && <td />}
+          <TableFooter>
+            <TableRow>
+              {selection && <TableCell />}
               {columns.map((c) => (
-                <td key={c.key} className={c.numeric ? "num" : undefined}>
+                <TableCell key={c.key} className={c.numeric ? "num" : undefined}>
                   {c.footer}
-                </td>
+                </TableCell>
               ))}
-            </tr>
-          </tfoot>
+            </TableRow>
+          </TableFooter>
         )}
-      </table>
+      </ShadTable>
     </div>
   );
 }
@@ -201,13 +214,13 @@ function SelectAll<K extends RowKey>({ selection, keys }: { selection: Selection
 }
 
 export function Stats({ children }: { children: ReactNode }) {
-  return <dl className="stats">{children}</dl>;
+  return <dl className="stats overflow-hidden rounded-xl ring-1 ring-foreground/10">{children}</dl>;
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="stat">
-      <dt className="stat-label">{label}</dt>
+    <div className="stat gap-1 bg-card px-4 py-3 text-card-foreground">
+      <dt className="stat-label text-xs font-medium text-muted-foreground">{label}</dt>
       <dd className="stat-value">
         {value}
       </dd>
@@ -219,9 +232,9 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
 /** Pills. The tones from tones.ts colour a status; "default", "strong" and "faint" are monochrome emphasis. */
 export function Badge({ tone = "default", children }: { tone?: Tone | "default" | "strong" | "faint"; children: ReactNode }) {
   return (
-    <span className="badge" data-tone={tone}>
+    <ShadBadge variant="outline" className="badge" data-tone={tone}>
       {children}
-    </span>
+    </ShadBadge>
   );
 }
 
@@ -240,25 +253,24 @@ export const CampaignStatusBadge = ({ status }: { status: CampaignStatus }) => (
 export const AttentionBadge = ({ kind }: { kind: AttentionKind }) => <Badge tone={ATTENTION_TONE[kind]}>{ATTENTION_LABEL[kind]}</Badge>;
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
+  return <div className="empty rounded-xl border-dashed bg-muted/20 px-6 py-10 text-sm text-muted-foreground">{children}</div>;
 }
 
 /** A horizontal meter for a 0–1 share; values above 1 fill the bar. A tone recolours the fill, for shares that have gone wrong. */
 export function Meter({ value, label, tone }: { value: number | null; label: string; tone?: Tone }) {
   const clamped = Math.max(0, Math.min(1, value ?? 0));
   return (
-    <div
-      className="bar"
+    <Progress
+      className="bar block [&_[data-slot=progress-indicator]]:bg-[var(--tone-solid,var(--fill))] [&_[data-slot=progress-track]]:h-full [&_[data-slot=progress-track]]:bg-[var(--border)]"
       data-tone={tone}
+      value={clamped * 100}
       role="meter"
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(clamped * 100)}
       aria-valuetext={`${Math.round((value ?? 0) * 100)}%`}
-    >
-      <span style={{ width: `${clamped * 100}%` }} />
-    </div>
+    />
   );
 }
 

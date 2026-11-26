@@ -58,7 +58,9 @@
   grid-template-columns: minmax(320px, 2fr) 3fr;
   min-height: 440px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
   overflow: hidden;
 }
 
@@ -90,6 +92,11 @@
   border-top: 1px solid var(--border);
 }
 
+.store-list > li:has(.store-row:is(:hover, :focus-visible, [aria-pressed="true"])),
+.store-list > li:has(.store-row:is(:hover, :focus-visible, [aria-pressed="true"])) + li {
+  border-top-color: transparent;
+}
+
 .store-row {
   display: flex;
   align-items: flex-start;
@@ -117,7 +124,7 @@
 
 .store-row[aria-pressed="true"] {
   background: var(--surface);
-  box-shadow: inset 3px 0 0 var(--fill);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .store-row-text {
@@ -516,10 +523,16 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-1);
-  padding: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-5);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+}
+
+.store-contact-name {
+  font-weight: var(--weight-bold);
 }
 
 .store-missing {
@@ -538,7 +551,8 @@
   position: relative;
   min-height: 200px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
   overflow: hidden;
 }
 

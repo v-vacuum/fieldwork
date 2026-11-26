@@ -312,14 +312,16 @@ function PeriodPage({
     <div className="cal-page">
       <div className="cal-toolbar">
         <div className="cal-nav">
-          <IconButton label={`Previous ${PERIOD_NOUN[view]}`} onClick={() => onTurn(shiftPeriod(view, cursor, -1))}>
-            <ChevronLeftIcon aria-hidden="true" />
-          </IconButton>
-          <IconButton label={`Next ${PERIOD_NOUN[view]}`} onClick={() => onTurn(shiftPeriod(view, cursor, 1))}>
-            <ChevronRightIcon aria-hidden="true" />
-          </IconButton>
-          <Button onClick={() => onTurn(today)}>Today</Button>
           <h2 aria-live="polite">{title}</h2>
+          <div className="cal-nav-controls">
+            <IconButton label={`Previous ${PERIOD_NOUN[view]}`} onClick={() => onTurn(shiftPeriod(view, cursor, -1))}>
+              <ChevronLeftIcon aria-hidden="true" />
+            </IconButton>
+            <IconButton label={`Next ${PERIOD_NOUN[view]}`} onClick={() => onTurn(shiftPeriod(view, cursor, 1))}>
+              <ChevronRightIcon aria-hidden="true" />
+            </IconButton>
+            <Button onClick={() => onTurn(today)}>Today</Button>
+          </div>
         </div>
         <div className="cal-toolbar-end">
           {filtered && <MatchJumps outside={outside} onGoTo={onTurn} />}

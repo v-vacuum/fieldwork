@@ -1,5 +1,7 @@
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { type KeyboardEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
+import { Button as ShadButton } from "../components/ui/button.tsx";
+import { Input } from "../components/ui/input.tsx";
 import {
   addDays,
   addMonths,
@@ -16,7 +18,6 @@ import {
   todayIn,
 } from "../../shared/dates.ts";
 import { dayYear, shortDay } from "../format.ts";
-import { Button, IconButton } from "./controls.tsx";
 import { cx } from "./cx.ts";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx";
 import { POPUP_POSITION, usePortalContainer } from "./portal.tsx";
@@ -25,6 +26,8 @@ import type { FieldControlProps } from "./Select.tsx";
 const monthFmt = new Intl.DateTimeFormat("en-CA", { month: "long", year: "numeric", timeZone: "UTC" });
 const fullFmt = new Intl.DateTimeFormat("en-CA", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 const toUtc = (date: string) => new Date(`${date}T00:00:00Z`);
+const POPOVER_CONTENT_CLASS =
+  "popup popup-body z-50 rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none";
 const WEEKDAYS = [
   ["Su", "Sunday"],
   ["Mo", "Monday"],
@@ -138,12 +141,28 @@ export function Calendar({
           {monthFmt.format(toUtc(cursor))}
         </span>
         <span className="calendar-nav">
-          <IconButton label="Previous month" onClick={() => setCursor(addMonths(cursor, -1))}>
+          <ShadButton
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="icon-button"
+            aria-label="Previous month"
+            title="Previous month"
+            onClick={() => setCursor(addMonths(cursor, -1))}
+          >
             <ChevronLeftIcon aria-hidden="true" />
-          </IconButton>
-          <IconButton label="Next month" onClick={() => setCursor(addMonths(cursor, 1))}>
+          </ShadButton>
+          <ShadButton
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="icon-button"
+            aria-label="Next month"
+            title="Next month"
+            onClick={() => setCursor(addMonths(cursor, 1))}
+          >
             <ChevronRightIcon aria-hidden="true" />
-          </IconButton>
+          </ShadButton>
         </span>
       </div>
       <table ref={grid} role="grid" aria-labelledby={titleId} className="calendar-grid" onKeyDown={onKeyDown} onPointerLeave={() => setHovered(null)}>
@@ -166,9 +185,10 @@ export function Calendar({
                 const position = selection.kind === "single" ? (selection.value === date ? "only" : undefined) : rangePosition(date, shownFrom, shownTo);
                 return (
                   <td key={date} role="gridcell" aria-selected={position != null} data-range={position}>
-                    <button
+                    <ShadButton
                       ref={date === cursor ? focusRef : undefined}
                       type="button"
+                      variant="ghost"
                       className="calendar-day"
                       data-date={date}
                       tabIndex={date === cursor ? 0 : -1}
@@ -183,7 +203,7 @@ export function Calendar({
                       }}
                     >
                       {Number(date.slice(8))}
-                    </button>
+                    </ShadButton>
                   </td>
                 );
               })}
@@ -255,12 +275,12 @@ function DateTextInput({
 
   return (
     <>
-      <input
+      <Input
         ref={inputRef}
         type="text"
         autoComplete="off"
         inputMode={isTouch() ? "none" : undefined}
-        className={className}
+        className={cx("control", className)}
         required={required}
         aria-invalid={invalid ?? (error ? true : undefined)}
         aria-describedby={cx(describedBy, error && errorId) || undefined}
@@ -363,26 +383,37 @@ export function DatePicker({
           else setOpen(false);
         }}
       >
-        <BasePopover.Trigger className="control-adornment" aria-label="Open calendar" disabled={disabled}>
+        <BasePopover.Trigger
+          render={
+            <ShadButton
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="control-adornment"
+              aria-label="Open calendar"
+            />
+          }
+          disabled={disabled}
+        >
           <CalendarIcon aria-hidden="true" />
         </BasePopover.Trigger>
         <BasePopover.Portal container={container}>
           <BasePopover.Positioner {...POPUP_POSITION} anchor={anchor} align="start">
             <BasePopover.Popup
-              className="popup popup-body"
+              className={POPOVER_CONTENT_CLASS}
               aria-label="Calendar"
               initialFocus={() => (openedBy.current === "input" ? false : focusDay.current)}
               finalFocus={input}
             >
               <Calendar selection={{ kind: "single", value: value || null }} onPick={pick} min={min} max={max} focusRef={focusDay} />
               <div className="popup-foot">
-                <Button variant="ghost" disabled={boundsError(today, { min, max }) != null} onClick={() => pick(today)}>
+                <ShadButton variant="ghost" disabled={boundsError(today, { min, max }) != null} onClick={() => pick(today)}>
                   Today
-                </Button>
+                </ShadButton>
                 {!required && value && (
-                  <Button variant="ghost" onClick={() => pick("")}>
+                  <ShadButton variant="ghost" onClick={() => pick("")}>
                     Clear
-                  </Button>
+                  </ShadButton>
                 )}
               </div>
             </BasePopover.Popup>
@@ -437,9 +468,16 @@ export function DateRangePanel({ value, onChange, presets = DATE_RANGE_PRESETS, 
             const range = presetRange(p, today);
             const active = sameRange(range, value);
             return (
-              <button key={p} type="button" className="chip" aria-pressed={active} onClick={() => replace(active ? { from: null, to: null } : range)}>
+              <ShadButton
+                key={p}
+                type="button"
+                variant={active ? "default" : "outline"}
+                className="chip"
+                aria-pressed={active}
+                onClick={() => replace(active ? { from: null, to: null } : range)}
+              >
                 {DATE_RANGE_PRESET_LABEL[p]}
-              </button>
+              </ShadButton>
             );
           })}
         </div>
@@ -497,18 +535,18 @@ export function DateRangePicker({
   if (panel.value.from || panel.value.to) {
     footer = (
       <div className="popup-foot">
-        <Button variant="ghost" onClick={() => panel.onChange({ from: null, to: null })}>
+        <ShadButton variant="ghost" onClick={() => panel.onChange({ from: null, to: null })}>
           Clear
-        </Button>
+        </ShadButton>
       </div>
     );
   }
   return (
     <BasePopover.Root>
       <BasePopover.Trigger
+        render={<ShadButton type="button" variant="outline" className={cx("control select-trigger", className)} />}
         id={id}
         disabled={disabled}
-        className={cx("control select-trigger", className)}
         aria-label={ariaLabel}
         aria-invalid={ariaInvalid}
         aria-describedby={describedBy}
@@ -520,7 +558,7 @@ export function DateRangePicker({
       </BasePopover.Trigger>
       <BasePopover.Portal container={container}>
         <BasePopover.Positioner {...POPUP_POSITION} align="start">
-          <BasePopover.Popup className="popup popup-body" aria-label={ariaLabel ?? "Date range"} initialFocus={focusDay}>
+          <BasePopover.Popup className={POPOVER_CONTENT_CLASS} aria-label={ariaLabel ?? "Date range"} initialFocus={focusDay}>
             <DateRangePanel {...panel} focusRef={focusDay} />
             {footer}
           </BasePopover.Popup>

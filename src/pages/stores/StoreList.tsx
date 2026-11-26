@@ -18,7 +18,9 @@ export function StoreList({
 }) {
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    list.current?.querySelector(`[data-store="${selectedId}"]`)?.scrollIntoView({ block: "nearest" });
+    const row = list.current?.querySelector<HTMLElement>(`[data-store="${selectedId}"]`);
+    const scroll = list.current?.closest(".stores-list-scroll");
+    if (row && scroll instanceof HTMLElement) scroll.scrollTop = row.offsetTop;
   }, [selectedId]);
 
   return (

@@ -112,11 +112,12 @@ function AttentionRow({ item, today }: { item: AttentionEntry; today: string }) 
   // Events open in the side panel over this page, so closing it returns to the list.
   const to = item.event_id == null ? item.href : { search: `?event=${item.event_id}` };
   const soon = item.date != null && urgency(today, item.date) <= SOON_DAYS;
+  const detail = item.note || item.context;
   return (
     <Link to={to} className="tile-link attention-row">
       <span className="row-main">
         <span className="row-title">{item.subject}</span>
-        <span className="row-sub">{[item.note, item.context].filter(Boolean).join(" · ")}</span>
+        {detail && <span className="row-sub">{detail}</span>}
       </span>
       {item.date && (
         <span className="row-when" data-soon={soon}>

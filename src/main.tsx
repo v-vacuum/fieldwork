@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App.tsx";
 import { queryClient } from "./api.ts";
+import { TooltipProvider } from "./components/ui/tooltip.tsx";
 import { applyTheme, savedTheme } from "./theme.ts";
 import { ToastProvider } from "./ui/Toast.tsx";
 
@@ -16,9 +17,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
+        <TooltipProvider>
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </TooltipProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

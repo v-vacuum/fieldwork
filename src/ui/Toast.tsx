@@ -1,33 +1,20 @@
-import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, use, useCallback } from "react";
+import { toast } from "sonner";
+import { Toaster } from "../components/ui/sonner.tsx";
 
 const TOAST_MS = 5000;
 
 const ToastContext = createContext<(message: string) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<{ id: number; message: string }[]>([]);
   const show = useCallback((message: string) => {
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, message }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
+    toast(message, { duration: TOAST_MS });
   }, []);
-  // As a popover the region joins the browser's top layer, above modal dialogs. Reopening it puts it above later ones.
-  const region = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (toasts.length === 0) return;
-    region.current?.hidePopover();
-    region.current?.showPopover();
-  }, [toasts]);
+
   return (
     <ToastContext value={show}>
       {children}
-      <div ref={region} className="toast-region" role="status" aria-live="polite" popover="manual">
-        {toasts.map((t) => (
-          <div key={t.id} className="toast">
-            {t.message}
-          </div>
-        ))}
-      </div>
+      <Toaster position="bottom-right" />
     </ToastContext>
   );
 }

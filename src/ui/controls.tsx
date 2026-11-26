@@ -1,20 +1,57 @@
-import { type ComponentProps, type ReactNode, useId } from "react";
+import { type ComponentProps, type ReactNode, useId, useState } from "react";
 import { Link, type LinkProps } from "react-router";
+import { Alert, AlertDescription } from "../components/ui/alert.tsx";
+import { Button as ShadcnButton, buttonVariants } from "../components/ui/button.tsx";
+import { Checkbox as ShadcnCheckbox } from "../components/ui/checkbox.tsx";
+import { Input as ShadcnInput } from "../components/ui/input.tsx";
+import { Label } from "../components/ui/label.tsx";
+import { Textarea as ShadcnTextarea } from "../components/ui/textarea.tsx";
 import { cx } from "./cx.ts";
 
 type Variant = "primary" | "secondary" | "ghost";
 
+const SHADCN_VARIANT = {
+  primary: "default",
+  secondary: "outline",
+  ghost: "ghost",
+} as const satisfies Record<Variant, ComponentProps<typeof ShadcnButton>["variant"]>;
+
 export function Button({ variant = "secondary", type = "button", className, ...props }: ComponentProps<"button"> & { variant?: Variant }) {
-  return <button type={type} className={cx("button", className)} data-variant={variant} {...props} />;
+  return (
+    <ShadcnButton
+      type={type}
+      variant={SHADCN_VARIANT[variant]}
+      className={cx("button", className)}
+      data-variant={variant}
+      {...props}
+    />
+  );
 }
 
 export function ButtonLink({ variant = "secondary", className, ...props }: LinkProps & { variant?: Variant }) {
-  return <Link className={cx("button", className)} data-variant={variant} {...props} />;
+  return (
+    <Link
+      className={cx(buttonVariants({ variant: SHADCN_VARIANT[variant] }), "button", className)}
+      data-slot="button"
+      data-variant={variant}
+      {...props}
+    />
+  );
 }
 
 /** A square button showing only an icon. The label is its accessible name and hover text. */
-export function IconButton({ label, className, ...props }: Omit<ComponentProps<typeof Button>, "aria-label" | "title"> & { label: string }) {
-  return <Button variant="ghost" className={cx("icon-button", className)} aria-label={label} title={label} {...props} />;
+export function IconButton({ label, variant = "ghost", className, ...props }: Omit<ComponentProps<typeof Button>, "aria-label" | "title"> & { label: string }) {
+  return (
+    <ShadcnButton
+      variant={SHADCN_VARIANT[variant]}
+      size="icon"
+      className={cx("button", "icon-button", className)}
+      data-variant={variant}
+      aria-label={label}
+      title={label}
+      {...props}
+    />
+  );
 }
 
 /**
@@ -36,9 +73,9 @@ export function Field({
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
-      <label className="field-label" htmlFor={id}>
+      <Label className="field-label" htmlFor={id}>
         {label}
-      </label>
+      </Label>
       {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": describedBy })}
       {hint && (
         <span className="field-hint" id={`${id}-hint`}>
@@ -54,15 +91,36 @@ export function Field({
   );
 }
 
-export const Input = ({ className, ...props }: ComponentProps<"input">) => <input className={cx("control", className)} {...props} />;
-export const Textarea = ({ className, ...props }: ComponentProps<"textarea">) => <textarea className={cx("control", className)} {...props} />;
+export const Input = ({ className, ...props }: ComponentProps<"input">) => <ShadcnInput className={cx("control", className)} {...props} />;
+export const Textarea = ({ className, ...props }: ComponentProps<"textarea">) => <ShadcnTextarea className={cx("control", className)} {...props} />;
 
-export function Checkbox({ label, ...props }: Omit<ComponentProps<"input">, "type"> & { label: ReactNode }) {
+export function Checkbox({ label, checked, defaultChecked, disabled, onChange, className, ...props }: Omit<ComponentProps<"input">, "type"> & { label: ReactNode }) {
+  const [uncontrolledChecked, setUncontrolledChecked] = useState(Boolean(defaultChecked));
+  const isChecked = checked ?? uncontrolledChecked;
+
   return (
-    <label className="checkbox">
-      <input type="checkbox" {...props} />
+    <Label className="checkbox" data-disabled={disabled || undefined}>
+      <input
+        type="checkbox"
+        className={cx("peer sr-only", className)}
+        checked={checked}
+        defaultChecked={defaultChecked}
+        disabled={disabled}
+        onChange={(event) => {
+          if (checked === undefined) setUncontrolledChecked(event.currentTarget.checked);
+          onChange?.(event);
+        }}
+        {...props}
+      />
+      <ShadcnCheckbox
+        aria-hidden="true"
+        tabIndex={-1}
+        checked={isChecked}
+        disabled={disabled}
+        className="pointer-events-none peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+      />
       <span>{label}</span>
-    </label>
+    </Label>
   );
 }
 
@@ -70,8 +128,8 @@ export function Checkbox({ label, ...props }: Omit<ComponentProps<"input">, "typ
 export function FormError({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p className="field-error" role="alert">
-      {error instanceof Error ? error.message : String(error)}
-    </p>
+    <Alert variant="destructive" className="field-error">
+      <AlertDescription>{error instanceof Error ? error.message : String(error)}</AlertDescription>
+    </Alert>
   );
 }

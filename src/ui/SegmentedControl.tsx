@@ -1,6 +1,5 @@
-import { Toggle } from "@base-ui/react/toggle";
-import { ToggleGroup } from "@base-ui/react/toggle-group";
 import type { ReactNode } from "react";
+import { ToggleGroup, ToggleGroupItem } from "../components/ui/toggle-group.tsx";
 
 /** An option shows its label, or only its icon with the label as its accessible name. */
 export type Segment<V extends string> = { value: V; label: string; icon?: ReactNode };
@@ -19,17 +18,27 @@ export function SegmentedControl<V extends string>({
 }) {
   return (
     <ToggleGroup
-      className="segmented"
+      className="segmented rounded-lg border bg-muted/40 p-0.5"
+      variant="default"
+      size="sm"
+      spacing={0}
       aria-label={label}
       value={[value]}
       onValueChange={(next) => {
-        if (next.length > 0) onChange(next[0]);
+        const selected = segments.find((segment) => segment.value === next[0])?.value;
+        if (selected !== undefined) onChange(selected);
       }}
     >
-      {segments.map((s) => (
-        <Toggle key={s.value} value={s.value} className="segment" aria-label={s.icon ? s.label : undefined} title={s.icon ? s.label : undefined}>
-          {s.icon ?? s.label}
-        </Toggle>
+      {segments.map((segment) => (
+        <ToggleGroupItem
+          key={segment.value}
+          value={segment.value}
+          className="segment border-0 px-2.5 data-pressed:bg-background data-pressed:shadow-sm"
+          aria-label={segment.icon ? segment.label : undefined}
+          title={segment.icon ? segment.label : undefined}
+        >
+          {segment.icon ?? segment.label}
+        </ToggleGroupItem>
       ))}
     </ToggleGroup>
   );

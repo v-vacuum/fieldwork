@@ -50,6 +50,8 @@ const NAV: readonly NavItem[] = [
   { to: "/staff", label: "Staff", icon: StaffIcon },
 ];
 
+const PRODUCT_NAME = "Fieldwork";
+
 /** The overview's address is the start of every other, so it only matches exactly. */
 const isCurrent = ({ to, covers = [] }: NavItem, pathname: string) =>
   [to, ...covers].some((path) => pathname === path || (path !== "/" && pathname.startsWith(`${path}/`)));
@@ -72,7 +74,7 @@ function Workspace() {
   const agency = useApi<AgencyContext>("/agency");
   if (agency.isPending) return <Loading />;
   if (!agency.data) return <p role="alert">Couldn't reach the server. Refresh to try again.</p>;
-  return <Shell agency={agency.data} />;
+  return <Shell />;
 }
 
 function ThemePicker() {
@@ -105,7 +107,7 @@ function CampaignRoute() {
   return <CampaignPage key={id} />;
 }
 
-function Shell({ agency }: { agency: AgencyContext }) {
+function Shell() {
   const [navOpen, setNavOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const location = useLocation();
@@ -132,14 +134,14 @@ function Shell({ agency }: { agency: AgencyContext }) {
         Skip to content
       </a>
       <header className="mobile-bar">
-        <span className="bold">{agency.name}</span>
+        <span className="bold">{PRODUCT_NAME}</span>
         <IconButton ref={menuButton} label="Menu" aria-expanded={navOpen} aria-controls="sidebar" onClick={() => setNavOpen((o) => !o)}>
           <MenuIcon aria-hidden="true" />
         </IconButton>
       </header>
       {navOpen && <button type="button" className="nav-scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setNavOpen(false)} />}
       <nav ref={navRef} id="sidebar" className="sidebar" data-open={navOpen} aria-label="Main">
-        <div className="sidebar-brand">{agency.name}</div>
+        <div className="sidebar-brand">{PRODUCT_NAME}</div>
         {NAV.map((n) => (
           <Link key={n.to} to={n.to} className="nav-link" aria-current={isCurrent(n, location.pathname) ? "page" : undefined}>
             <n.icon aria-hidden="true" />

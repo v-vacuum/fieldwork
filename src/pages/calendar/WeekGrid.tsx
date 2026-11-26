@@ -7,7 +7,7 @@ import { PlusIcon } from "../../ui/icons.tsx";
 import { dayNumber, fullDay, layoutDay, periodTitle, type Placed, plural, toMinutes, toTime, weekDays, weekdayShort } from "./model.ts";
 
 /** Pixels per hour; calendar.css draws its hour lines from the same number. */
-const HOUR = 48;
+const HOUR = 56;
 const DAY_MINUTES = 24 * 60;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const WORKING_HOURS_START = 8 * 60;
@@ -20,7 +20,7 @@ const SCROLL_MARGIN = 12;
 const BLOCK_GAP = 2;
 const FOLD_WIDTH = 30;
 /** Below this height only one line of text fits a block. */
-const ONE_LINE = 40;
+const ONE_LINE = 44;
 
 const toPx = (minutes: number) => (minutes / 60) * HOUR;
 

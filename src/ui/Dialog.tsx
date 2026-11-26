@@ -1,14 +1,18 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { IconButton } from "./controls.tsx";
+import { type ReactNode, useRef, useState } from "react";
+import { Button } from "../components/ui/button.tsx";
+import {
+  Dialog as ShadcnDialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../components/ui/dialog.tsx";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../components/ui/sheet.tsx";
 import { CloseIcon } from "./icons.tsx";
 import { PortalProvider } from "./portal.tsx";
 
 const OPEN_POPUP = ".popup[data-open]";
 
-/**
- * Native modal <dialog>: focus trapping, Escape and inert background come from the browser.
- * "side" opens as a full-height sheet on the right, "center" as a form modal.
- */
+/** A centered form dialog or a full-height sheet on the right. */
 export function Dialog({
   open,
   onClose,
@@ -33,80 +37,104 @@ export function Dialog({
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  const [el, setEl] = useState<HTMLDialogElement | null>(null);
+  const [popup, setPopup] = useState<HTMLDivElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const titleId = useId();
 
-  useEffect(() => {
-    if (!el) return;
-    if (open && !el.open) {
-      el.showModal();
-      // Starting on the heading announces the dialog and leaves the close button one Tab away.
-      heading.current?.focus();
-    }
-    if (!open && el.open) el.close();
-  }, [el, open]);
-
-  // Closing before it leaves the page lets the browser put focus back where it was.
-  useLayoutEffect(() => () => el?.close(), [el]);
-
-  const mayClose = () => beforeClose?.() ?? true;
   const requestClose = () => {
-    if (mayClose()) onClose();
+    if (beforeClose?.() ?? true) onClose();
   };
 
-  // Escape closes an open popup first. Preventing the default stops the browser from also closing the dialog.
-  const onKeyDownCapture = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && (el?.querySelector(OPEN_POPUP) || !mayClose())) e.preventDefault();
+  const onOpenChange = (next: boolean, details: { cancel: () => void }) => {
+    if (next) return;
+    if (popup?.querySelector(OPEN_POPUP) || !(beforeClose?.() ?? true)) {
+      details.cancel();
+      return;
+    }
+    onClose();
   };
 
-  // Pressing the backdrop with a popup open only dismisses that popup. It's checked on press, before the popup closes.
-  const [pressedBackdrop, setPressedBackdrop] = useState(false);
+  const frame = (
+    <PortalProvider value={popup}>
+      <div className="dialog-inner flex min-h-0 flex-1 flex-col">
+        <div className="dialog-head flex items-start justify-between gap-4 border-b px-4 py-4">
+          {header ? (
+            <div className="dialog-header min-w-0 flex-1">
+              {placement === "side" ? (
+                <SheetTitle ref={heading} tabIndex={-1} className="sr-only">
+                  {title}
+                </SheetTitle>
+              ) : (
+                <DialogTitle ref={heading} tabIndex={-1} className="sr-only">
+                  {title}
+                </DialogTitle>
+              )}
+              {header}
+            </div>
+          ) : (
+            <div className="page-header-text min-w-0 flex-1 space-y-1">
+              {placement === "side" ? (
+                <SheetTitle ref={heading} tabIndex={-1}>
+                  {title}
+                </SheetTitle>
+              ) : (
+                <DialogTitle ref={heading} tabIndex={-1}>
+                  {title}
+                </DialogTitle>
+              )}
+              {subtitle &&
+                (placement === "side" ? (
+                  <SheetDescription className="muted">{subtitle}</SheetDescription>
+                ) : (
+                  <DialogDescription className="muted">{subtitle}</DialogDescription>
+                ))}
+            </div>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="dialog-close -mr-2 -mt-1 shrink-0"
+            aria-label="Close"
+            title="Close"
+            onClick={requestClose}
+          >
+            <CloseIcon aria-hidden="true" />
+          </Button>
+        </div>
+        <div className="dialog-body min-h-0 flex-1 overflow-y-auto px-4 py-5">{children}</div>
+        {footer && <div className="dialog-foot flex justify-end gap-2 border-t px-4 py-3">{footer}</div>}
+      </div>
+    </PortalProvider>
+  );
+
+  if (placement === "side") {
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          ref={setPopup}
+          side="right"
+          showCloseButton={false}
+          initialFocus={heading}
+          className="dialog gap-0 p-0 sm:max-w-[var(--sheet)]"
+          data-placement="side"
+        >
+          {frame}
+        </SheetContent>
+      </Sheet>
+    );
+  }
 
   return (
-    <dialog
-      ref={setEl}
-      className="dialog"
-      data-placement={placement}
-      aria-labelledby={titleId}
-      onClose={onClose}
-      onKeyDownCapture={onKeyDownCapture}
-      onCancel={(e) => {
-        if (e.target === el && !mayClose()) e.preventDefault();
-      }}
-      onPointerDownCapture={(e) => setPressedBackdrop(e.target === el && !el?.querySelector(OPEN_POPUP))}
-      onClick={(e) => {
-        if (e.target === el && pressedBackdrop) requestClose();
-      }}
-    >
-      {open && (
-        <PortalProvider value={el}>
-          <div className="dialog-inner">
-            <div className="dialog-head">
-              {header ? (
-                <div className="dialog-header">
-                  <h2 ref={heading} id={titleId} tabIndex={-1} className="sr-only">
-                    {title}
-                  </h2>
-                  {header}
-                </div>
-              ) : (
-                <div className="page-header-text">
-                  <h2 ref={heading} id={titleId} tabIndex={-1}>
-                    {title}
-                  </h2>
-                  {subtitle && <span className="muted">{subtitle}</span>}
-                </div>
-              )}
-              <IconButton label="Close" className="dialog-close" onClick={requestClose}>
-                <CloseIcon aria-hidden="true" />
-              </IconButton>
-            </div>
-            <div className="dialog-body">{children}</div>
-            {footer && <div className="dialog-foot">{footer}</div>}
-          </div>
-        </PortalProvider>
-      )}
-    </dialog>
+    <ShadcnDialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        ref={setPopup}
+        showCloseButton={false}
+        initialFocus={heading}
+        className="dialog max-h-[calc(100dvh-4rem)] gap-0 overflow-hidden p-0 sm:max-w-xl"
+        data-placement="center"
+      >
+        {frame}
+      </DialogContent>
+    </ShadcnDialog>
   );
 }

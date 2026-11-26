@@ -1,6 +1,11 @@
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import type { ReactElement, ReactNode } from "react";
+import {
+  Select as ShadcnSelect,
+  SelectItem as ShadcnSelectItem,
+  SelectTrigger as ShadcnSelectTrigger,
+} from "../components/ui/select.tsx";
 import { cx } from "./cx.ts";
 import { CheckIcon, SearchIcon, SelectIcon } from "./icons.tsx";
 import { POPUP_POSITION, usePortalContainer } from "./portal.tsx";
@@ -56,7 +61,7 @@ function OptionContent<V extends OptionValue>({ option }: { option: Option<V> })
 
 function TriggerValue({ text, placeholder }: { text: string | null; placeholder: string }) {
   return (
-    <span className="select-value" data-placeholder={text == null || undefined}>
+    <span className="select-value flex min-w-0 flex-1 items-center text-left" data-slot="select-value" data-placeholder={text == null || undefined}>
       {text ?? placeholder}
     </span>
   );
@@ -74,10 +79,10 @@ function SelectPopup<V extends OptionValue>({ options }: { options: readonly Opt
   return (
     <BaseSelect.Portal container={container}>
       <BaseSelect.Positioner {...POPUP_POSITION} align="start" alignItemWithTrigger={false}>
-        <BaseSelect.Popup className="popup popup-list">
+        <BaseSelect.Popup className="popup popup-list relative isolate z-50 max-h-(--available-height) min-w-36 origin-(--transform-origin) overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
           <BaseSelect.List>
             {options.map((o) => (
-              <BaseSelect.Item
+              <ShadcnSelectItem
                 key={o.value}
                 value={o.value}
                 label={o.label}
@@ -85,13 +90,10 @@ function SelectPopup<V extends OptionValue>({ options }: { options: readonly Opt
                 className="option"
                 data-divided={(o === firstPinned && options.length > 1) || undefined}
               >
-                <BaseSelect.ItemText className="option-content" render={<span />}>
+                <span className="option-content flex min-w-0 flex-1 items-center gap-2">
                   <OptionContent option={o} />
-                </BaseSelect.ItemText>
-                <BaseSelect.ItemIndicator className="option-check">
-                  <CheckIcon aria-hidden="true" />
-                </BaseSelect.ItemIndicator>
-              </BaseSelect.Item>
+                </span>
+              </ShadcnSelectItem>
             ))}
           </BaseSelect.List>
         </BaseSelect.Popup>
@@ -116,7 +118,7 @@ export function Select<V extends OptionValue>({
   const ordered = pinnedLast(options);
   return (
     <div className="select-root">
-      <BaseSelect.Root<V>
+      <ShadcnSelect<V>
         id={id}
         modal={false}
         name={name}
@@ -127,12 +129,11 @@ export function Select<V extends OptionValue>({
           if (next != null) onChange(next);
         }}
       >
-        <BaseSelect.Trigger className={cx("control select-trigger", className)} {...aria}>
+        <ShadcnSelectTrigger className={cx("control select-trigger w-full", className)} {...aria}>
           <TriggerValue text={options.find((o) => o.value === value)?.label ?? null} placeholder={placeholder} />
-          <SelectIcon aria-hidden="true" />
-        </BaseSelect.Trigger>
+        </ShadcnSelectTrigger>
         <SelectPopup options={ordered} />
-      </BaseSelect.Root>
+      </ShadcnSelect>
     </div>
   );
 }
@@ -160,7 +161,7 @@ function ShortMultiSelect<V extends OptionValue>({
 }: MultiProps<V>) {
   return (
     <div className="select-root">
-      <BaseSelect.Root<V, true>
+      <ShadcnSelect<V, true>
         id={id}
         modal={false}
         multiple
@@ -170,12 +171,11 @@ function ShortMultiSelect<V extends OptionValue>({
         value={[...value]}
         onValueChange={(next) => onChange(next)}
       >
-        <BaseSelect.Trigger className={cx("control select-trigger", className)} {...aria}>
+        <ShadcnSelectTrigger className={cx("control select-trigger w-full", className)} {...aria}>
           <TriggerValue text={selectedText(options, value)} placeholder={placeholder} />
-          <SelectIcon aria-hidden="true" />
-        </BaseSelect.Trigger>
+        </ShadcnSelectTrigger>
         <SelectPopup options={pinnedLast(options)} />
-      </BaseSelect.Root>
+      </ShadcnSelect>
     </div>
   );
 }
@@ -192,8 +192,14 @@ function ComboboxList<V extends OptionValue>({ firstPinned }: { firstPinned?: Op
       <BaseCombobox.Empty className="popup-empty">No matches</BaseCombobox.Empty>
       <BaseCombobox.List className="combobox-list">
         {(o: Option<V>) => (
-          <BaseCombobox.Item key={o.value} value={o} disabled={o.disabled} className="option" data-divided={o === firstPinned || undefined}>
-            <span className="option-content">
+          <BaseCombobox.Item
+            key={o.value}
+            value={o}
+            disabled={o.disabled}
+            className="option relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+            data-divided={o === firstPinned || undefined}
+          >
+            <span className="option-content flex min-w-0 flex-1 items-center gap-2">
               <OptionContent option={o} />
             </span>
             <BaseCombobox.ItemIndicator className="option-check">
@@ -208,9 +214,9 @@ function ComboboxList<V extends OptionValue>({ firstPinned }: { firstPinned?: Op
 
 function ComboboxSearch({ label }: { label: string }) {
   return (
-    <div className="popup-search">
+    <div className="popup-search flex h-9 items-center gap-2 border-b px-2">
       <SearchIcon aria-hidden="true" />
-      <BaseCombobox.Input className="popup-search-input" placeholder={label} aria-label={label} />
+      <BaseCombobox.Input className="popup-search-input h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" placeholder={label} aria-label={label} />
     </div>
   );
 }
@@ -230,7 +236,13 @@ function ComboboxPopup<V extends OptionValue>({
   return (
     <BaseCombobox.Portal container={container}>
       <BaseCombobox.Positioner {...POPUP_POSITION} align={align}>
-        <BaseCombobox.Popup className={cx("popup popup-combobox", className)} aria-label={searchLabel}>
+        <BaseCombobox.Popup
+          className={cx(
+            "popup popup-combobox z-50 min-w-48 origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            className,
+          )}
+          aria-label={searchLabel}
+        >
           <ComboboxSearch label={searchLabel} />
           <ComboboxList firstPinned={firstPinned} />
         </BaseCombobox.Popup>

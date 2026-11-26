@@ -39,7 +39,8 @@ export function StorePage() {
       />
       <div className="store-top">
         <section className="store-contact-panel" aria-label="Contact">
-          <h2>{l.contact_name || "Contact"}</h2>
+          <h2>Contact</h2>
+          {l.contact_name && <p className="store-contact-name">{l.contact_name}</p>}
           <ContactLinks store={l} />
           {!l.contact_email && (
             <div className="store-missing">

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { IconButton } from "./controls.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Card } from "../components/ui/card.tsx";
 import { CloseIcon } from "./icons.tsx";
 
 /**
@@ -14,15 +15,15 @@ export function SelectionBar({ count, noun, onClear, children }: { count: number
         {count > 0 ? `${count} ${things} selected` : ""}
       </span>
       {count > 0 && (
-        <div className="selection-bar no-print" role="region" aria-label="Selected rows">
+        <Card className="selection-bar no-print flex-row overflow-visible" size="sm" role="region" aria-label="Selected rows">
           <span className="selection-count tabular">
             {count} <span className="selection-noun">{things} </span>selected
           </span>
           <div className="row">{children}</div>
-          <IconButton label="Clear selection" onClick={onClear}>
+          <Button variant="ghost" size="icon-sm" aria-label="Clear selection" title="Clear selection" onClick={onClear}>
             <CloseIcon aria-hidden="true" />
-          </IconButton>
-        </div>
+          </Button>
+        </Card>
       )}
     </>
   );

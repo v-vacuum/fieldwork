@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
+import { Tabs as ShadTabs, TabsList, TabsTrigger } from "../components/ui/tabs.tsx";
 import { BackIcon } from "./icons.tsx";
 import { useLiveSearchParams } from "./searchParams.ts";
 
@@ -21,8 +22,8 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="page-header">
-      <div className="page-header-text">
+    <header className="page-header gap-4">
+      <div className="page-header-text min-w-0 gap-1">
         {back && (
           <Link to={back.to} className="back-link no-print">
             <BackIcon aria-hidden="true" />
@@ -31,12 +32,12 @@ export function PageHeader({
         )}
         {eyebrow && <span className="small muted">{eyebrow}</span>}
         {titleAction ? (
-          <div className="page-title">
-            <h1>{title}</h1>
+          <div className="page-title gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             {titleAction}
           </div>
         ) : (
-          <h1>{title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         )}
         {meta && <div className="row muted">{meta}</div>}
       </div>
@@ -58,9 +59,9 @@ export function Section({
 }) {
   const Heading = level === 2 ? "h2" : "h3";
   return (
-    <section className="section">
-      <div className="spread">
-        <Heading>{title}</Heading>
+    <section className="section gap-3">
+      <div className="spread min-h-8 gap-3">
+        <Heading className={level === 2 ? "text-base font-semibold tracking-tight" : "text-sm font-semibold"}>{title}</Heading>
         {actions && <div className="row no-print">{actions}</div>}
       </div>
       {children}
@@ -71,8 +72,8 @@ export function Section({
 /** Tabs backed by a search param so each tab is linkable and survives reloads. */
 export function useTab<T extends string>(tabs: readonly T[], param = "tab"): T {
   const [params] = useLiveSearchParams();
-  const value = params.get(param) as T | null;
-  return value && tabs.includes(value) ? value : tabs[0];
+  const value = params.get(param);
+  return tabs.find((tab) => tab === value) ?? tabs[0];
 }
 
 export function Tabs<T extends string>({
@@ -88,17 +89,28 @@ export function Tabs<T extends string>({
 }) {
   const [params] = useLiveSearchParams();
   return (
-    <nav className="tabs no-print" aria-label="Sections">
-      {tabs.map((t) => {
-        const next = new URLSearchParams(params);
-        next.set(param, t);
-        next.delete("event");
-        return (
-          <Link key={t} className="tab" to={{ search: next.toString() }} aria-current={t === current ? "page" : undefined}>
-            {labels[t]}
-          </Link>
-        );
-      })}
+    <nav className="no-print" aria-label="Sections">
+      <ShadTabs value={current} className="block">
+        <TabsList variant="line" className="tabs h-auto w-full justify-start rounded-none p-0">
+          {tabs.map((t) => {
+            const next = new URLSearchParams(params);
+            next.set(param, t);
+            next.delete("event");
+            return (
+              <TabsTrigger
+                key={t}
+                value={t}
+                nativeButton={false}
+                className="tab h-auto flex-none rounded-none px-3 py-2"
+                render={<Link to={{ search: next.toString() }} />}
+                aria-current={t === current ? "page" : undefined}
+              >
+                {labels[t]}
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </ShadTabs>
     </nav>
   );
 }
