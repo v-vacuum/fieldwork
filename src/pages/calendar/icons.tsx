@@ -1,18 +1,28 @@
-import { Ban, Check, CheckCheck, CircleDashed, CircleX, ClipboardList, ClockAlert, Hourglass } from "lucide-react";
+import {
+  CheckIcon,
+  ChecksIcon,
+  CircleDashedIcon,
+  ClipboardTextIcon,
+  ClockCountdownIcon,
+  HourglassIcon,
+  ProhibitIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
+import type { Icon } from "@phosphor-icons/react";
 import type { EventDisplayStatus } from "../../../shared/domain.ts";
 
-const STATUS_ICON: Record<EventDisplayStatus, typeof Check> = {
-  unscheduled: CircleDashed,
-  requested: Hourglass,
-  no_response: ClockAlert,
-  confirmed: Check,
-  declined: CircleX,
-  needs_results: ClipboardList,
-  complete: CheckCheck,
-  cancelled: Ban,
+const STATUS_ICON: Record<EventDisplayStatus, Icon> = {
+  unscheduled: CircleDashedIcon,
+  requested: HourglassIcon,
+  no_response: ClockCountdownIcon,
+  confirmed: CheckIcon,
+  declined: XCircleIcon,
+  needs_results: ClipboardTextIcon,
+  complete: ChecksIcon,
+  cancelled: ProhibitIcon,
 };
 
 export function StatusIcon({ status }: { status: EventDisplayStatus }) {
-  const Icon = STATUS_ICON[status];
-  return <Icon aria-hidden="true" />;
+  const IconComponent = STATUS_ICON[status];
+  return <IconComponent className="app-icon lucide" aria-hidden="true" />;
 }

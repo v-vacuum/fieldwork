@@ -1,9 +1,13 @@
 /* Styles for the shared controls in src/ui. Every colour, size and shadow comes from a token in styles.css. */
 
-.lucide {
+.lucide,
+.app-icon {
   flex: none;
   width: var(--icon);
   height: var(--icon);
+}
+
+.lucide {
   stroke-width: var(--icon-stroke);
 }
 
@@ -251,7 +255,8 @@
   cursor: not-allowed;
 }
 
-.select-trigger > .lucide {
+.select-trigger > .lucide,
+.select-trigger > .app-icon {
   color: var(--text-muted);
 }
 
@@ -371,7 +376,8 @@
   outline: 0;
 }
 
-.popup-search:has(:focus-visible) > .lucide {
+.popup-search:has(:focus-visible) > .lucide,
+.popup-search:has(:focus-visible) > .app-icon {
   color: var(--text);
 }
 
@@ -413,7 +419,9 @@
 }
 
 .option > .lucide,
-.option-content > .lucide {
+.option > .app-icon,
+.option-content > .lucide,
+.option-content > .app-icon {
   color: var(--text-muted);
 }
 
@@ -427,7 +435,8 @@
 }
 
 .option[data-danger],
-.option[data-danger] > .lucide {
+.option[data-danger] > .lucide,
+.option[data-danger] > .app-icon {
   color: var(--tone-red-text);
 }
 
@@ -852,7 +861,8 @@
   color: var(--text-muted);
 }
 
-.tag-remove > .lucide {
+.tag-remove > .lucide,
+.tag-remove > .app-icon {
   width: 14px;
   height: 14px;
 }
@@ -1086,7 +1096,8 @@
   }
 
   .selection-noun,
-  .selection-bar .row .lucide {
+  .selection-bar .row .lucide,
+  .selection-bar .row .app-icon {
     display: none;
   }
 

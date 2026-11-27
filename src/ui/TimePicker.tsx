@@ -84,7 +84,7 @@ export function TimePicker({
           id={id}
           ref={input}
           data-slot="input-group-control"
-          className="h-8 min-w-0 flex-1 rounded-none border-0 bg-transparent px-2.5 py-1 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-7 min-w-0 flex-1 rounded-none border-0 bg-transparent px-2 py-0.5 text-xs/relaxed outline-none placeholder:text-muted-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50"
           required={required}
           autoComplete="off"
           onFocus={(e) => e.currentTarget.select()}
