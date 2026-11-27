@@ -37,12 +37,12 @@ export type Target =
   | { kind: "page"; to: string };
 
 /** In the order the work happens, which breaks ties between tasks due the same day. */
-const TASK_IDS = ["request", "no_response", "declined", "no_staff", "results", "missed", "add_events", "report"] as const;
+const TASK_IDS = ["request", "no_response", "declined", "no_staff", "results", "missed", "add_events", "inventory", "report"] as const;
 export type TaskId = (typeof TASK_IDS)[number];
 
 export type Task = {
   id: TaskId;
-  step: StepId;
+  step: StepId | null;
   title: string;
   /** The store and date concerned, or the first date when there are several. */
   note: string | null;
@@ -64,6 +64,10 @@ export type Step = {
   progress: string;
   /** Search params showing the step's events, or the report. */
   search: string;
+  /** Direct page destination (e.g. Close-out grid) when not filtering the events table. */
+  to?: string;
+  /** Short cue showing what clicking this step does. */
+  actionLabel: string;
 };
 
 export type CampaignWork = {
@@ -97,6 +101,10 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" :
 /** A booking request can still go out: the store hasn't confirmed and the date hasn't passed. */
 export const canRequest = (e: EventSummary, today: string) => BOOKABLE_STATUSES.includes(e.status) && e.date >= today;
 
+/** Unscheduled future/today events ready for their first booking request. */
+export const unscheduledRequestable = (c: CampaignDetail, today: string) =>
+  c.events.filter((e) => e.status === "unscheduled" && canRequest(e, today));
+
 const needsStaff = (e: EventSummary) => e.status === "confirmed" && e.metrics.staffCount === 0;
 
 /** What's done and what's left on a campaign, derived from its events. */
@@ -129,8 +137,12 @@ export function campaignWork(c: CampaignDetail, today: string): CampaignWork {
   const show = (events: EventSummary[], search: string): Target => (events.length === 1 ? { kind: "event", id: events[0].id } : { kind: "filter", search });
 
   const tasks: Task[] = [];
-  const add = (id: TaskId, step: StepId, events: EventSummary[], rest: Pick<Task, "title" | "action" | "target" | "tone"> & { note?: string }) =>
-    tasks.push({ id, step, count: events.length, date: events[0]?.date ?? null, note: null, ...rest });
+  const add = (
+    id: TaskId,
+    step: StepId | null,
+    events: EventSummary[],
+    rest: Pick<Task, "title" | "action" | "target" | "tone"> & { note?: string; date?: string | null },
+  ) => tasks.push({ id, step, count: events.length, date: events[0]?.date ?? null, note: null, ...rest });
 
   if (unscheduled.length > 0) {
     add("request", "booking", unscheduled, {
@@ -194,6 +206,35 @@ export function campaignWork(c: CampaignDetail, today: string): CampaignWork {
       tone: EVENT_TONE.unscheduled,
     });
   }
+
+  // Optional pre-event inventory reminder (kept lower priority via date: null so it never blocks booking/staffing).
+  const upcomingConfirmed = confirmed.filter((e) => e.date >= today);
+  if (upcomingConfirmed.length > 0 && !closed) {
+    if (c.items.length === 0) {
+      add("inventory", null, [], {
+        title: "No inventory items set up yet",
+        note: "Optional — track quantities sent before events start",
+        action: "Set up inventory",
+        target: { kind: "page", to: `/campaigns/${c.id}?tab=inventory` },
+        tone: EVENT_TONE.unscheduled,
+        date: null,
+      });
+    } else {
+      const sentByEvent = new Set(c.records.filter((r) => r.quantity_sent > 0).map((r) => r.event_id));
+      const unstocked = upcomingConfirmed.filter((e) => !sentByEvent.has(e.id));
+      if (unstocked.length > 0) {
+        add("inventory", null, unstocked, {
+          title: `${plural(unstocked.length, "upcoming event")} without inventory sent`,
+          note: describe(unstocked, first),
+          action: "Log inventory",
+          target: { kind: "page", to: `/campaigns/${c.id}?tab=inventory` },
+          tone: EVENT_TONE.unscheduled,
+          date: null,
+        });
+      }
+    }
+  }
+
   if (allComplete && !closed) {
     add("report", "report", [], {
       title: "Every event is complete",
@@ -212,10 +253,11 @@ export function campaignWork(c: CampaignDetail, today: string): CampaignWork {
 
   const countFor = (step: StepId) => tasks.filter((t) => t.step === step).reduce((sum, t) => sum + t.count, 0);
   /** Work beats everything, and a step is only done once all of its events are. */
-  const step = (id: StepId, n: number, search: string): Step => {
+  const step = (id: StepId, n: number, search: string, extra?: { to?: string; actionLabel?: string }): Step => {
     const count = countFor(id);
     const state = count > 0 ? "work" : live.length > 0 && n === live.length ? "done" : n > 0 ? "partial" : "todo";
-    return { id, state, count, progress: live.length > 0 ? `${n} of ${live.length}` : "", search };
+    const actionLabel = extra?.actionLabel ?? (count > 0 ? `${count} to do` : n > 0 ? "Filter" : "View");
+    return { id, state, count, progress: live.length > 0 ? `${n} of ${live.length}` : "", search, to: extra?.to, actionLabel };
   };
   const eventsDone = live.length > 0 && missing === 0;
   const steps: Step[] = [
@@ -225,6 +267,7 @@ export function campaignWork(c: CampaignDetail, today: string): CampaignWork {
       count: missing,
       progress: c.planned_event_count > 0 ? `${live.length} of ${c.planned_event_count}` : live.length > 0 ? String(live.length) : "",
       search: "?",
+      actionLabel: missing > 0 ? `${missing} left` : "View all",
     },
     step("booking", booked, unbooked.length > 0 ? eventsSearch({ status: UNBOOKED }) : "?"),
     step(
@@ -232,17 +275,17 @@ export function campaignWork(c: CampaignDetail, today: string): CampaignWork {
       staffed,
       unstaffed.length > 0 ? eventsSearch({ status: ["confirmed"], staff: STAFF_FILTER.none }) : confirmed.length > 0 ? eventsSearch({ status: ["confirmed"] }) : "?",
     ),
-    step(
-      "results",
-      complete.length,
-      needsResults.length > 0 ? eventsSearch({ status: ["needs_results"] }) : complete.length > 0 ? eventsSearch({ status: ["complete"] }) : "?",
-    ),
+    step("results", complete.length, complete.length > 0 ? eventsSearch({ status: ["complete"] }) : "?", {
+      to: needsResults.length > 0 ? `/close-out?campaign=${c.id}` : undefined,
+      actionLabel: needsResults.length > 0 ? `Close-out (${needsResults.length})` : complete.length > 0 ? "View complete" : "View",
+    }),
     {
       id: "report",
       state: allComplete ? (closed ? "done" : "work") : complete.length > 0 ? "partial" : "todo",
       count: 0,
       progress: allComplete ? (closed ? "Campaign completed" : "Ready") : complete.length > 0 ? "Results so far" : "",
       search: "?tab=report",
+      actionLabel: allComplete ? "Open report" : complete.length > 0 ? "Preview" : "Open",
     },
   ];
 

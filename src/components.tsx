@@ -1,10 +1,11 @@
 import { Link, type To } from "react-router";
 import type { EventSummary } from "../shared/api.ts";
 import { HEADLINE_KPI_LABEL, type PrimaryGoal } from "../shared/domain.ts";
-import { day, money, timeRange, unitMoney } from "./format.ts";
-import { type Column, EventStatusBadge, type Selection, Table } from "./ui/data.tsx";
+import { DASH, day, money, timeRange, unitMoney } from "./format.ts";
+import { Badge, type Column, EventStatusBadge, type Selection, Table } from "./ui/data.tsx";
+import { ChevronRightIcon } from "./ui/icons.tsx";
 import { useLiveSearchParams } from "./ui/searchParams.ts";
-import { ATTENTION_TONE } from "./ui/tones.ts";
+import { ATTENTION_TONE, WARNING_TONE } from "./ui/tones.ts";
 
 /** Address that opens the event side panel over whatever page is showing. */
 export function useEventHref(): (id: number) => To {
@@ -34,6 +35,7 @@ export function EventTable({
   events,
   showCampaign,
   hideStore,
+  goal,
   selection,
   empty = "No events match.",
 }: {
@@ -41,6 +43,8 @@ export function EventTable({
   showCampaign?: boolean;
   /** For a store's own page, where every row would repeat it. The date names the row instead. */
   hideStore?: boolean;
+  /** When all events belong to one campaign, labels the KPI column with that campaign's goal. */
+  goal?: PrimaryGoal;
   selection?: Selection;
   empty?: string;
 }) {
@@ -68,6 +72,18 @@ export function EventTable({
       : []),
     { key: "status", header: "Status", cell: (e) => <EventStatusBadge event={e} /> },
     {
+      key: "staff",
+      header: "Staff",
+      cell: (e) =>
+        e.status === "confirmed" && e.metrics.staffCount === 0 ? (
+          <Badge tone={WARNING_TONE}>No staff</Badge>
+        ) : e.metrics.staffCount > 0 ? (
+          <span className="tabular nowrap">{e.metrics.staffCount} staff</span>
+        ) : (
+          <span className="muted">{DASH}</span>
+        ),
+    },
+    {
       key: "cost",
       header: "Cost / budget",
       numeric: true,
@@ -81,7 +97,17 @@ export function EventTable({
         </span>
       ),
     },
-    { key: "headline", header: "Headline KPI", numeric: true, cell: (e) => <HeadlineValue goal={e.primary_goal} value={e.metrics.headline} /> },
+    {
+      key: "headline",
+      header: goal ? HEADLINE_KPI_LABEL[goal] : "Unit cost",
+      numeric: true,
+      cell: (e) => <HeadlineValue goal={e.primary_goal} value={e.metrics.headline} />,
+    },
+    {
+      key: "open",
+      header: <span className="sr-only">Open event</span>,
+      cell: () => <ChevronRightIcon className="camp-open" aria-hidden="true" />,
+    },
   ];
   return (
     <Table

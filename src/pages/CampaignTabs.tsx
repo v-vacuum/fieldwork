@@ -52,7 +52,9 @@ export function BudgetTab({ campaign }: { campaign: CampaignDetail }) {
       </Section>
       {over.length > 0 && (
         <Section title={`Events over budget (${over.length})`}>
-          <EventTable events={over} />
+          <div className="camp-table">
+            <EventTable events={over} goal={campaign.primary_goal} />
+          </div>
         </Section>
       )}
     </>
