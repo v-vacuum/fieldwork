@@ -757,11 +757,15 @@
 
 .filter-button {
   flex: none;
-  width: var(--control);
+  width: auto;
   min-width: var(--control);
   height: var(--control);
   padding: 0 var(--space-2);
-  gap: var(--space-1);
+  gap: 6px;
+}
+
+.filter-button[data-active] {
+  padding: 0 10px;
 }
 
 .filter-button[data-active],
@@ -770,13 +774,14 @@
 }
 
 .filter-badge {
-  min-width: 16px;
-  padding: 0 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: var(--radius);
   background: var(--fill);
   color: var(--text-inverse);
   font-size: var(--size-sm);
-  line-height: 16px;
+  line-height: 18px;
   text-align: center;
 }
 
@@ -809,7 +814,7 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   min-width: 0;
-  height: 28px;
+  height: 32px;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -819,9 +824,9 @@
 .tag {
   flex: none;
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
   max-width: 100%;
-  height: 28px;
+  height: 32px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -840,15 +845,25 @@
 }
 
 .tag-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  max-width: 240px;
-  padding: 0 0 0 var(--space-2);
+  max-width: 260px;
+  height: 100%;
+  padding: 0 var(--space-2) 0 10px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.tag-label > .muted {
+  flex: none;
+}
+
 .tag-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--weight-bold);
 }
 
@@ -856,7 +871,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 26px;
+  width: 28px;
+  height: 100%;
   padding: 0;
   color: var(--text-muted);
 }
@@ -879,8 +895,10 @@
 }
 
 .tag-more {
+  display: inline-flex;
   align-items: center;
-  padding: 0 var(--space-2);
+  height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   font-size: var(--size-sm);
@@ -892,7 +910,8 @@
 
 .filter-menu-body {
   display: grid;
-  grid-template-columns: 176px 320px;
+  grid-template-columns: 184px 320px;
+  gap: 0;
   min-height: 320px;
   max-height: inherit;
 }
@@ -900,29 +919,49 @@
 .filter-menu-list {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
   padding: var(--space-1);
+  border-radius: 0;
   border-right: 1px solid var(--border);
+  background: transparent;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
 .filter-menu-tab {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 36px;
-  padding: var(--space-1) var(--space-2);
+  height: auto;
+  padding: 6px var(--space-2);
   border: 0;
   border-radius: var(--radius);
   background: none;
   color: var(--text);
   font: inherit;
   text-align: left;
+  overflow: hidden;
   cursor: pointer;
+}
+
+.filter-menu-tab::after {
+  content: none;
 }
 
 .filter-menu-tab:hover,
 .filter-menu-tab[data-active] {
+  border-color: transparent;
   background: var(--hover);
 }
 
@@ -934,14 +973,20 @@
   outline-offset: -2px;
 }
 
+.filter-menu-tab > .option-label,
 .filter-menu-value {
+  display: block;
+  width: 100%;
   max-width: 100%;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-menu-value {
   color: var(--text-muted);
   font-size: var(--size-sm);
   font-weight: var(--weight);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .filter-menu-panel {
@@ -950,6 +995,7 @@
   min-width: 0;
   min-height: 0;
   max-height: min(460px, var(--available-height));
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1062,7 +1108,7 @@
   }
 
   .filter-state {
-    min-height: 28px;
+    min-height: 32px;
   }
 
   .filter-end {
@@ -1078,13 +1124,17 @@
 
   .filter-menu-list {
     flex-direction: row;
+    height: auto;
     border-right: 0;
     border-bottom: 1px solid var(--border);
     overflow-x: auto;
+    overflow-y: hidden;
   }
 
   .filter-menu-tab {
     flex: none;
+    width: auto;
+    max-width: none;
   }
 
   .filter-menu-value {

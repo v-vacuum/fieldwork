@@ -1,10 +1,10 @@
-import { Link, type LinkProps } from "react-router";
+import { Link, type LinkProps, useLocation } from "react-router";
 import type { EventSummary } from "../../shared/api.ts";
 import { useEventHref } from "../components.tsx";
 import { day, timeRange } from "../format.ts";
 import { Button, ButtonLink } from "../ui/controls.tsx";
 import { Badge } from "../ui/data.tsx";
-import { CheckIcon, ChevronRightIcon, PlusIcon, UploadIcon } from "../ui/icons.tsx";
+import { CheckIcon, ChevronRightIcon, ExternalLinkIcon, PlusIcon, UploadIcon } from "../ui/icons.tsx";
 import { type CampaignWork, plural, type Step, STEP_LABEL, type StepState, type Target, type Task } from "./campaign/work.ts";
 
 export type WorkActions = {
@@ -185,26 +185,39 @@ const STATE_LABEL: Record<StepState, string> = {
 };
 
 function Steps({ steps, onShowEvents }: { steps: Step[]; onShowEvents: () => void }) {
+  const { search } = useLocation();
   return (
-    <nav aria-label="Progress">
+    <nav aria-label="Campaign workflow steps">
       <ol className="camp-steps">
-        {steps.map((s) => (
-          <li key={s.id} className="camp-step" data-state={s.state}>
-            <span className="camp-step-mark" aria-hidden="true">
-              {s.state === "done" && <CheckIcon />}
-            </span>
-            <span className="camp-step-text">
-              <Link className="camp-step-link" to={{ search: s.search }} onClick={s.id === "report" ? undefined : onShowEvents}>
-                {STEP_LABEL[s.id]}
-              </Link>
-              <span className="small muted tabular">
-                <span className="sr-only">{STATE_LABEL[s.state]} </span>
-                {s.progress || STATE_LABEL[s.state]}
-                {s.state === "work" && s.count > 0 && <span className="camp-step-count"> · {s.count} to do</span>}
+        {steps.map((s) => {
+          const isActive = !s.to && s.search !== "?" && s.search !== "?tab=report" && search === s.search;
+          const isExternal = Boolean(s.to);
+          return (
+            <li key={s.id} className="camp-step" data-state={s.state} data-active={isActive || undefined}>
+              <span className="camp-step-mark" aria-hidden="true">
+                {s.state === "done" && <CheckIcon />}
               </span>
-            </span>
-          </li>
-        ))}
+              <span className="camp-step-text">
+                <Link
+                  className="camp-step-link"
+                  to={s.to ? s.to : { search: s.search }}
+                  onClick={s.to || s.id === "report" ? undefined : onShowEvents}
+                  aria-current={isActive ? "true" : undefined}
+                >
+                  {STEP_LABEL[s.id]}
+                </Link>
+                <span className="small muted tabular">
+                  <span className="sr-only">{STATE_LABEL[s.state]} </span>
+                  {s.progress || STATE_LABEL[s.state]}
+                </span>
+                <span className="camp-step-pill" aria-hidden="true">
+                  {s.actionLabel}
+                  {isExternal ? <ExternalLinkIcon /> : <ChevronRightIcon />}
+                </span>
+              </span>
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );
