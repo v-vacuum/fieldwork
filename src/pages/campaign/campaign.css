@@ -625,11 +625,92 @@
   margin-inline-start: auto;
 }
 
-/* Inventory */
+/* Inventory & Sub-tab guidance */
 
 .camp-item-name {
   flex: 1 1 160px;
   max-width: 280px;
+}
+
+.camp-info-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--size-sm);
+}
+
+.camp-info-link {
+  font-weight: var(--weight-bold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.camp-tab-hint {
+  margin: 0;
+}
+
+.camp-fill-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.camp-fill-select {
+  height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-size: var(--size-sm);
+}
+
+.camp-fill-qty {
+  width: 88px;
+}
+
+.camp-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  text-align: center;
+}
+
+.camp-empty-card h2 {
+  font-size: var(--size-lg);
+}
+
+.camp-empty-card p {
+  max-width: 520px;
+  margin: 0;
+}
+
+.camp-report-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.camp-report-bar > .camp-info-strip {
+  justify-content: flex-start;
+  gap: var(--space-2);
 }
 
 /* Stays in reach while a long grid is edited. */

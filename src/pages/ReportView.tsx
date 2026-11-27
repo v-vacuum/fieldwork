@@ -2,9 +2,9 @@ import type { Agency, CampaignDetail, LocationPerformance } from "../../shared/a
 import { COST_CATEGORIES, COST_CATEGORY_LABEL, GOAL_LABEL, HEADLINE_KPI_LABEL, ratio } from "../../shared/domain.ts";
 import { useApi } from "../api.ts";
 import { day, money, num, pct, unitMoney } from "../format.ts";
-import { Button } from "../ui/controls.tsx";
-import { type Column, Empty, Stat, Stats, Table } from "../ui/data.tsx";
-import { DownloadIcon } from "../ui/icons.tsx";
+import { Button, ButtonLink } from "../ui/controls.tsx";
+import { Badge, type Column, Stat, Stats, Table } from "../ui/data.tsx";
+import { CloseOutIcon, DownloadIcon } from "../ui/icons.tsx";
 import { Section } from "../ui/layout.tsx";
 import { dateSpan } from "./campaign/dates.ts";
 
@@ -21,6 +21,7 @@ export function ReportView({ campaign: c }: { campaign: CampaignDetail }) {
   const best = ranked.slice(0, BEST_WORST);
   const worst = ranked.slice(Math.max(BEST_WORST, ranked.length - BEST_WORST)).reverse();
   const notes = c.events.filter((e) => e.status === "complete" && e.notes.trim());
+  const needsResultsCount = c.events.filter((e) => e.status === "needs_results").length;
 
   const locationColumns: Column<LocationPerformance>[] = [
     { key: "store", header: "Store", cell: (l) => `${l.location_name}${l.city ? `, ${l.city}` : ""}` },
@@ -40,18 +41,44 @@ export function ReportView({ campaign: c }: { campaign: CampaignDetail }) {
     locationColumns[locationColumns.length - 1],
   ];
 
-  if (m.completeEvents === 0) return <Empty>The report fills in once the first event has results</Empty>;
+  if (m.completeEvents === 0) {
+    return (
+      <div className="camp-empty-card no-print">
+        <h2>Client report isn&apos;t ready yet</h2>
+        <p className="muted">
+          The report populates as soon as the first event is closed out — even while the campaign is still in progress. Client fees, profit margins, and staff hourly rates are automatically excluded.
+        </p>
+        <div className="row">
+          {needsResultsCount > 0 ? (
+            <ButtonLink variant="primary" to={`/close-out?campaign=${c.id}`}>
+              <CloseOutIcon aria-hidden="true" />
+              Enter results ({needsResultsCount})
+            </ButtonLink>
+          ) : (
+            <ButtonLink to="?tab=events">Back to Events</ButtonLink>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
-      <div className="row no-print">
-        <Button variant="primary" onClick={() => window.print()}>
-          <DownloadIcon aria-hidden="true" />
-          Export PDF
-        </Button>
-        <a className="button" href={`/api/campaigns/${c.id}/export.csv`} download>
-          Export CSV
-        </a>
+      <div className="camp-report-bar no-print">
+        <div className="row">
+          <Button variant="primary" onClick={() => window.print()}>
+            <DownloadIcon aria-hidden="true" />
+            Export PDF
+          </Button>
+          <a className="button" href={`/api/campaigns/${c.id}/export.csv`} download>
+            Export CSV
+          </a>
+          <span className="small muted">Export PDF opens your browser&apos;s print dialog &rarr; Save as PDF.</span>
+        </div>
+        <div className="camp-info-strip">
+          <Badge tone="green">Client-safe view</Badge>
+          <span>Automatically hides client fee, profit margin, and staff hourly rates.</span>
+        </div>
       </div>
 
       <article className="report box stack">

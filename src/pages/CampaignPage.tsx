@@ -152,7 +152,7 @@ function Campaign({ campaign: c }: { campaign: CampaignDetail }) {
           </section>
         </>
       )}
-      {tab === "budget" && <BudgetTab campaign={c} />}
+      {tab === "budget" && <BudgetTab campaign={c} onSplit={() => setDialog({ kind: "split" })} onEdit={() => setDialog({ kind: "edit" })} />}
       {tab === "performance" && <PerformanceTab campaign={c} />}
       {tab === "inventory" && <InventoryTab campaign={c} />}
       {tab === "report" && <ReportView campaign={c} />}

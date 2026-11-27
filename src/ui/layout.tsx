@@ -101,7 +101,7 @@ export function Tabs<T extends string>({
                 key={t}
                 value={t}
                 nativeButton={false}
-                className="tab h-auto flex-none rounded-none px-3 py-2"
+                className="tab h-auto flex-none rounded-none px-3 py-2 group-data-horizontal/tabs:after:bottom-0"
                 render={<Link to={{ search: next.toString() }} />}
                 aria-current={t === current ? "page" : undefined}
               >

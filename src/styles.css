@@ -746,21 +746,28 @@ input[type="checkbox"]:not(.peer):disabled {
   gap: var(--space-1);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .tab {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  border-bottom: 0;
   color: var(--text-muted);
   text-decoration: none;
   white-space: nowrap;
 }
 
+.tab::after {
+  bottom: 0;
+}
+
 .tab[aria-current="page"] {
-  border-bottom-color: var(--text);
   color: var(--text);
   font-weight: var(--weight-bold);
+}
+
+.tab[aria-current="page"]::after {
+  opacity: 1;
 }
 
 .bar {
