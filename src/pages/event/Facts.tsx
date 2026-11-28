@@ -11,7 +11,7 @@ import { usePanel } from "./panelContext.ts";
 
 const NOT_DIALABLE = /[^\d+]/g;
 /** Once the date is past or off, there's nothing to put in a calendar. */
-const CALENDAR_STATUSES: readonly EventStatus[] = ["confirmed"];
+const CALENDAR_STATUSES: readonly EventStatus[] = ["unscheduled", "requested", "confirmed"];
 /** Events still to come, which can have a meeting and emails to the store ahead of them. */
 const UPCOMING_STATUSES: readonly EventStatus[] = ["unscheduled", "requested", "confirmed", "declined"];
 
