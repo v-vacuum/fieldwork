@@ -3,6 +3,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowSquareOutIcon,
+  ArrowsLeftRightIcon,
   ArrowsOutIcon,
   BuildingOfficeIcon,
   CalendarDotsIcon,
@@ -24,6 +25,7 @@ import {
   FileTextIcon,
   FunnelIcon,
   GearIcon,
+  InfoIcon as PhosphorInfoIcon,
   ListIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
@@ -87,8 +89,10 @@ export const ExternalLinkIcon = sharedIcon(ArrowSquareOutIcon, "ExternalLinkIcon
 export const ReportIcon = sharedIcon(FileTextIcon, "ReportIcon");
 export const OverviewIcon = sharedIcon(SquaresFourIcon, "OverviewIcon");
 export const FilterIcon = sharedIcon(FunnelIcon, "FilterIcon");
+export const InfoIcon = sharedIcon(PhosphorInfoIcon, "InfoIcon");
 export const MailIcon = sharedIcon(EnvelopeIcon, "MailIcon");
 export const PinIcon = sharedIcon(MapPinIcon, "PinIcon");
+export const SwapIcon = sharedIcon(ArrowsLeftRightIcon, "SwapIcon");
 export const ExpandIcon = sharedIcon(ArrowsOutIcon, "ExpandIcon");
 export const MenuIcon = sharedIcon(ListIcon, "MenuIcon");
 export const CampaignIcon = sharedIcon(MegaphoneIcon, "CampaignIcon");

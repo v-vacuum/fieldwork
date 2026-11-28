@@ -755,6 +755,34 @@
   width: 100%;
 }
 
+.filter-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.filter-help {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--size-sm);
+  white-space: nowrap;
+  cursor: help;
+}
+
+.filter-help:hover,
+.filter-help:focus-visible {
+  background: var(--surface);
+  color: var(--text);
+}
+
 .filter-button {
   flex: none;
   width: auto;

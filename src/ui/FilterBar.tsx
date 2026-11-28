@@ -20,12 +20,15 @@ export function FilterBar<T>({
   filters,
   searchLabel = "Search",
   count,
+  afterFilter,
   children,
 }: {
   filters: Filters<T>;
   searchLabel?: string;
   /** What's showing, like "24 events". Announced when it changes. */
   count?: ReactNode;
+  /** Optional compact control or hint placed directly beside the filter button. */
+  afterFilter?: ReactNode;
   /** Controls at the end of the bar, like a view switch. */
   children?: ReactNode;
 }) {
@@ -35,8 +38,13 @@ export function FilterBar<T>({
   return (
     <div className="filter-bar no-print">
       {filters.searchable && <SearchInput className="filter-search" label={searchLabel} value={filters.search} onChange={filters.setSearch} />}
-      {filters.defs.length > 0 && (
-        <FilterMenu filters={filters} open={menu.open} current={menu.key} onOpenChange={(open) => setMenu((m) => ({ ...m, open }))} onCurrentChange={openAt} />
+      {(filters.defs.length > 0 || afterFilter) && (
+        <div className="filter-actions">
+          {filters.defs.length > 0 && (
+            <FilterMenu filters={filters} open={menu.open} current={menu.key} onOpenChange={(open) => setMenu((m) => ({ ...m, open }))} onCurrentChange={openAt} />
+          )}
+          {afterFilter}
+        </div>
       )}
       <div className="filter-state">
         <FilterTags filters={filters} onOpen={openAt} />
