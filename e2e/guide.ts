@@ -5,135 +5,179 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { type Locator, type Page, chromium } from "playwright-core";
+import type { Theme } from "../src/theme.ts";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const OUT = process.argv[2] ?? "guide";
 const CSV = path.resolve(import.meta.dirname, "../public/events-template.csv");
+const VIEWPORT = { width: 1280, height: 800 };
+const THEME_KEY = "fieldwork-theme";
+/** Long enough for popups and dialogs to finish their enter animation. */
+const SETTLE_MS = 400;
+const JPEG = { type: "jpeg", quality: 82 } as const;
+const HIDE_TOASTS = "[data-sonner-toaster] { visibility: hidden !important; }";
 
 const browser = await chromium.launch({ channel: "chrome" });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-const page = await ctx.newPage();
-page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
+
+async function newPage(theme: Theme) {
+  const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  await ctx.addInitScript(([key, value]) => localStorage.setItem(key, value), [THEME_KEY, theme] as const);
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
+  return p;
+}
+
+const page = await newPage("light");
 const index: { file: string; note: string }[] = [];
 
-const pending: { target: Locator; label: string }[] = [];
+type Placement = "above" | "below" | "right";
+const pending: { target: Locator; label: string; place: Placement }[] = [];
 
 /** Queues an annotation; snap() draws them all after the page has stopped scrolling. */
-function mark(target: Locator, label: string) {
-  pending.push({ target, label });
-  return Promise.resolve();
+function mark(target: Locator, label: string, place: Placement = "above") {
+  pending.push({ target, label, place });
 }
 
-async function drawMarks() {
-  if (pending.length > 0) await pending[0].target.scrollIntoViewIfNeeded();
-  for (const { target, label } of pending.splice(0)) {
-    const box = await target.boundingBox();
-    if (!box) throw new Error(`No box for ${label}`);
-    await target.evaluate(
-      (el, { box, label }) => {
-        const host = el.closest("dialog") ?? document.body;
-        const frame = document.createElement("div");
-        frame.className = "guide-mark";
-        Object.assign(frame.style, {
-          position: "fixed",
-          left: `${box.x - 5}px`,
-          top: `${box.y - 5}px`,
-          width: `${box.width + 10}px`,
-          height: `${box.height + 10}px`,
-          border: "3px solid #e5484d",
-          borderRadius: "6px",
-          pointerEvents: "none",
-          zIndex: "2147483647",
-        });
-        const tag = document.createElement("div");
-        tag.className = "guide-mark";
-        tag.textContent = label;
-        const above = box.y > 34;
-        Object.assign(tag.style, {
-          position: "fixed",
-          left: `${Math.max(4, Math.min(box.x - 5, window.innerWidth - 300))}px`,
-          top: above ? `${box.y - 32}px` : `${box.y + box.height + 9}px`,
-          background: "#e5484d",
-          color: "#fff",
-          font: "600 13px system-ui, sans-serif",
-          padding: "3px 8px",
-          borderRadius: "4px",
-          pointerEvents: "none",
-          zIndex: "2147483647",
-          whiteSpace: "nowrap",
-        });
-        host.append(frame, tag);
-      },
-      { box, label },
-    );
-  }
+/** Draws a red frame and label in document coordinates, so full-page shots line up too. */
+async function drawMark(p: Page, target: Locator, label: string, place: Placement) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`No box for ${label}`);
+  await p.evaluate(
+    ({ box, label, place }) => {
+      const x = box.x + window.scrollX;
+      const y = box.y + window.scrollY;
+      const frame = document.createElement("div");
+      frame.className = "guide-mark";
+      Object.assign(frame.style, {
+        position: "absolute",
+        left: `${x - 5}px`,
+        top: `${y - 5}px`,
+        width: `${box.width + 10}px`,
+        height: `${box.height + 10}px`,
+        border: "3px solid #e5484d",
+        borderRadius: "6px",
+        pointerEvents: "none",
+        zIndex: "2147483647",
+      });
+      const tag = document.createElement("div");
+      tag.className = "guide-mark";
+      tag.textContent = label;
+      const above = place === "above" && box.y > 34;
+      Object.assign(tag.style, {
+        position: "absolute",
+        top: place === "right" ? `${y + box.height / 2 - 11}px` : above ? `${y - 32}px` : `${y + box.height + 9}px`,
+        background: "#e5484d",
+        color: "#fff",
+        font: "600 13px system-ui, sans-serif",
+        padding: "3px 8px",
+        borderRadius: "4px",
+        pointerEvents: "none",
+        zIndex: "2147483647",
+        whiteSpace: "nowrap",
+      });
+      document.body.append(frame, tag);
+      // Wide boxes are usually fields, so their tag goes on the right, clear of the field's label.
+      const width = document.documentElement.clientWidth;
+      const left =
+        place === "right" ? x + box.width + 12 : box.width > tag.offsetWidth ? x + box.width + 5 - tag.offsetWidth : x - 5;
+      tag.style.left = `${Math.max(4, Math.min(left, width - 4 - tag.offsetWidth))}px`;
+    },
+    { box, label, place },
+  );
 }
 
-const clearMarks = () => page.evaluate(() => document.querySelectorAll(".guide-mark").forEach((n) => n.remove()));
-
-async function snap(file: string, note: string, opts: { full?: boolean } = {}) {
-  await drawMarks();
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: `${OUT}/${file}.jpg`, type: "jpeg", quality: 82, fullPage: opts.full ?? false });
+async function shoot(p: Page, file: string, note: string, opts: { full?: boolean } = {}) {
+  if (opts.full) await p.evaluate(() => window.scrollTo(0, 0));
+  else for (const { target } of pending) await target.scrollIntoViewIfNeeded();
+  await p.waitForTimeout(SETTLE_MS);
+  for (const { target, label, place } of pending.splice(0)) await drawMark(p, target, label, place);
+  // Toasts from the previous step would cover whatever sits in the bottom-right corner.
+  await p.screenshot({ path: `${OUT}/${file}.jpg`, ...JPEG, fullPage: opts.full ?? false, style: HIDE_TOASTS });
   index.push({ file: `${file}.jpg`, note });
   console.log("shot", file);
-  await clearMarks();
+  await p.evaluate(() => document.querySelectorAll(".guide-mark").forEach((n) => n.remove()));
 }
 
-const go = async (p: string) => {
-  await page.goto(`${BASE}${p}`);
-  await page.waitForLoadState("networkidle");
+const snap = (file: string, note: string, opts?: { full?: boolean }) => shoot(page, file, note, opts);
+
+const go = async (p: string, on: Page = page) => {
+  await on.goto(`${BASE}${p}`);
+  await on.waitForLoadState("networkidle");
 };
-const dialog = () => page.locator("dialog[open]");
+const dialog = () => page.getByRole("dialog");
+const awaitToast = () => page.locator("[data-sonner-toast]").first().waitFor();
 const get = async <T>(p: string) => (await (await page.request.get(`${BASE}/api${p}`)).json()) as T;
+const pick = async (combobox: Locator, option: string | RegExp) => {
+  await combobox.click();
+  await page.getByRole("option", { name: option }).first().click();
+};
+const tile = (name: string) => page.getByRole("region", { name: new RegExp(`^${name}`) });
 
 // ---------- 9.1 Set up a campaign ----------
 await go("/");
-await mark(page.getByRole("heading", { name: "How Fieldwork works" }), "Read: the five steps");
-await mark(page.getByRole("link", { name: "Start a new campaign" }), "Click to start a campaign");
-await snap("j1-1-overview", "Overview with the getting-started guide");
+mark(tile("Needs attention").getByRole("heading").first(), "Read: what needs you today");
+mark(page.getByRole("link", { name: "New campaign" }), "Click to start a campaign");
+await snap(
+  "j1-1-overview",
+  "The Overview is a bento of tiles (Needs attention, Next 7 days, KPI figures, Campaigns, Margin by client) with New campaign at the top right; the old “How Fieldwork works” card is gone.",
+);
 
 await go("/campaigns/new");
-await page.getByLabel("Client", { exact: true }).selectOption("new");
+await page.getByLabel("Name", { exact: true }).fill("Winter Kombucha Sampling");
+await pick(page.getByRole("combobox", { name: "Client" }), "New client");
 await page.getByLabel("Client name", { exact: true }).fill("Northwind Kombucha");
 await page.getByLabel("Contact name", { exact: true }).fill("Maya Lindqvist");
 await page.getByLabel("Contact email", { exact: true }).fill("maya@northwind.example");
-await page.getByLabel("Campaign name", { exact: true }).fill("Winter Kombucha Sampling");
 await page.getByLabel("Start date", { exact: true }).fill("2027-01-08");
+await page.keyboard.press("Tab");
 await page.getByLabel("End date", { exact: true }).fill("2027-01-31");
+await page.keyboard.press("Tab");
+await page.getByLabel("Planned events", { exact: true }).fill("30");
+await pick(page.getByRole("combobox", { name: "Primary goal" }), /^Samples/);
 await page.getByLabel("Client pays (CAD)", { exact: true }).fill("36000");
 await page.getByLabel("Cost budget (CAD)", { exact: true }).fill("24000");
-await page.getByLabel("Primary goal", { exact: true }).selectOption("samples");
-await page.getByLabel("Planned events", { exact: true }).fill("30");
-await mark(page.getByLabel("Client", { exact: true }), "Pick a client, or “+ New client”");
-await mark(page.getByLabel("Primary goal", { exact: true }), "Sets the headline KPI");
-await mark(page.getByRole("button", { name: "Create and add events" }), "Click");
-await snap("j1-2-new-campaign", "One form creates the client and the campaign", { full: true });
+mark(page.getByRole("combobox", { name: "Client" }), "Pick a client, or “New client”");
+mark(page.getByRole("combobox", { name: "Primary goal" }), "Sets the headline KPI");
+mark(page.getByRole("button", { name: "Create and add events" }), "Click");
+await snap(
+  "j1-2-new-campaign",
+  "The New campaign form groups Campaign, Schedule, Targets and Money cards; picking “New client” in the Client combobox opens inline client fields, and dates use a date picker.",
+  { full: true },
+);
 await page.getByRole("button", { name: "Create and add events" }).click();
 await dialog().getByRole("heading", { name: "Import events from CSV" }).waitFor();
 await dialog().getByLabel("CSV file", { exact: true }).setInputFiles(CSV);
 await dialog().getByText("ready to import").waitFor();
-await mark(dialog().getByLabel("CSV file", { exact: true }), "Choose the events CSV");
-await mark(dialog().getByText(/Split the campaign cost budget/), "Split budget evenly");
-await mark(dialog().getByRole("button", { name: /Import 30 events/ }), "Click");
-await snap("j1-3-import", "CSV import preview with even budget split");
+mark(dialog().getByLabel("CSV file", { exact: true }), "Choose the events CSV");
+mark(dialog().getByText(/Split the campaign cost budget/), "Split budget evenly");
+mark(dialog().getByRole("button", { name: /Import 30 events/ }), "Click");
+await snap(
+  "j1-3-import",
+  "Creating the campaign opens the CSV import dialog, which previews the rows and can split the cost budget evenly across them.",
+);
 await dialog().getByRole("button", { name: /Import 30 events/ }).click();
-await page.locator(".toast").first().waitFor();
+await awaitToast();
 await page.waitForLoadState("networkidle");
 const campaignId = Number(new URL(page.url()).pathname.split("/").pop());
-await mark(page.locator(".workflow"), "Progress: step 1 done, next step shown");
-await mark(page.getByRole("heading", { name: "Events (30)" }), "30 events, all Unscheduled");
-await snap("j1-4-campaign-created", "Campaign page after import");
+const nextCard = page.locator(".camp-next");
+const nextAction = page.locator(".camp-lead-actions").getByRole("button").first();
+mark(nextCard.locator(".camp-lead-text"), "Next: the one thing to do now");
+mark(page.getByRole("navigation", { name: "Campaign workflow steps" }), "Progress: Add events done");
+mark(page.getByRole("tab", { name: "Events (30)" }), "30 events, all unscheduled");
+await snap(
+  "j1-4-campaign-created",
+  "After the import, the campaign page leads with a “Next” card for the one thing to do now, above a five-step progress strip with Add events done.",
+);
 
 // ---------- 9.2 Book and confirm ----------
-await mark(page.locator(".workflow-next").getByRole("button"), "Click: one action for every event");
-await snap("j2-1-next-booking", "The Next action sends booking requests");
-await page.locator(".workflow-next").getByRole("button").click();
+mark(nextAction, "Click: requests for every event");
+await snap("j2-1-next-booking", "The Next card’s button sends booking requests to every unscheduled event in one go.");
+await nextAction.click();
 await dialog().getByRole("heading", { name: "Send booking requests" }).waitFor();
-await mark(dialog().getByRole("button", { name: /Send 30 requests/ }), "Click");
-await snap("j2-2-booking-dialog", "Confirm sending 30 booking requests");
+mark(dialog().getByRole("button", { name: /Send 30 requests/ }), "Click");
+await snap("j2-2-booking-dialog", "A confirmation dialog lists the 30 stores and dates before the requests go out.");
 await dialog().getByRole("button", { name: /Send 30 requests/ }).click();
-await page.locator(".toast").first().waitFor();
+await awaitToast();
 await page.waitForLoadState("networkidle");
 
 type Email = { subject: string; html: string };
@@ -141,116 +185,120 @@ const emails = await get<Email[]>("/emails");
 const ours = emails.filter((m) => m.subject.includes("Northwind"));
 const tokenOf = (m: Email) => /respond\/([\w-]+)\?answer=confirm/.exec(m.html)![1];
 await go("/settings");
-await page.getByLabel("Search", { exact: true }).fill("Northwind");
-await page.locator("table .link-button").first().click();
+await page.getByRole("searchbox", { name: "Search emails" }).fill("Northwind");
+await page.getByRole("region", { name: "Emails" }).getByRole("button", { name: /Northwind/ }).first().click();
 await dialog().locator(".email-preview").waitFor();
-await mark(dialog().locator(".email-preview a", { hasText: "Confirm" }), "Location contact clicks Confirm or Decline");
-await snap("j2-3-email", "The booking email each location contact receives (Settings → Email outbox)");
+mark(dialog().locator(".email-preview a", { hasText: "Confirm" }), "Store contact clicks Confirm or Decline", "below");
+await snap("j2-3-email", "The booking email each store contact receives, opened from Settings → Email outbox (demo mode doesn’t send it).");
 await page.keyboard.press("Escape");
 
-const anon = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+const anon = await newPage("light");
 const confirmToken = tokenOf(ours[0]);
 const declineToken = tokenOf(ours[1]);
-await anon.goto(`${BASE}/respond/${confirmToken}?answer=confirm`);
+await go(`/respond/${confirmToken}?answer=confirm`, anon);
 await anon.getByRole("button", { name: "Confirm booking" }).waitFor();
-/** Same annotation as mark(), for the separate browser a location contact would use. */
-const markOn = async (p: Page, l: Locator, label: string) => {
-  await l.scrollIntoViewIfNeeded();
-  const box = await l.boundingBox();
-  await p.evaluate(
-    ({ box, label }) => {
-      const f = document.createElement("div");
-      f.className = "guide-mark";
-      Object.assign(f.style, { position: "fixed", left: `${box!.x - 5}px`, top: `${box!.y - 5}px`, width: `${box!.width + 10}px`, height: `${box!.height + 10}px`, border: "3px solid #e5484d", borderRadius: "6px", zIndex: "99999", pointerEvents: "none" });
-      const t = document.createElement("div");
-      t.className = "guide-mark";
-      t.textContent = label;
-      Object.assign(t.style, { position: "fixed", left: `${box!.x - 5}px`, top: `${box!.y + box!.height + 9}px`, background: "#e5484d", color: "#fff", font: "600 13px system-ui", padding: "3px 8px", borderRadius: "4px", zIndex: "99999", whiteSpace: "nowrap", pointerEvents: "none" });
-      document.body.append(f, t);
-    },
-    { box, label },
-  );
-};
-await markOn(anon, anon.getByRole("button", { name: "Confirm booking" }), "No sign-in needed: one click confirms");
-await anon.screenshot({ path: `${OUT}/j2-4-respond-confirm.jpg`, type: "jpeg", quality: 82 });
-index.push({ file: "j2-4-respond-confirm.jpg", note: "Public confirm page" });
+mark(anon.getByRole("button", { name: "Confirm booking" }), "No sign-in: one click confirms", "below");
+await shoot(anon, "j2-4-respond-confirm", "The public page a store contact lands on from the email, with the date, time and store and a Confirm booking button.");
 await anon.getByRole("button", { name: "Confirm booking" }).click();
 await anon.getByText("You confirmed this booking").waitFor();
-await anon.screenshot({ path: `${OUT}/j2-5-respond-confirmed.jpg`, type: "jpeg", quality: 82 });
-index.push({ file: "j2-5-respond-confirmed.jpg", note: "After confirming" });
+mark(anon.getByText("You confirmed this booking"), "Answer saved; can change it later", "below");
+await shoot(anon, "j2-5-respond-confirmed", "After confirming, the page thanks the contact and still lets them change their answer.");
 
-await anon.goto(`${BASE}/respond/${declineToken}?answer=decline`);
+await go(`/respond/${declineToken}?answer=decline`, anon);
 await anon.getByLabel("Reason (optional)", { exact: true }).fill("We have a store reset that week. Could you do the 20th?");
-await markOn(anon, anon.getByRole("button", { name: "Decline booking" }), "Decline with an optional reason");
-await anon.screenshot({ path: `${OUT}/j2-6-respond-decline.jpg`, type: "jpeg", quality: 82 });
-index.push({ file: "j2-6-respond-decline.jpg", note: "Public decline page" });
+mark(anon.getByRole("button", { name: "Decline booking" }), "Decline with an optional reason", "below");
+await shoot(anon, "j2-6-respond-decline", "The decline link opens the same page with an optional reason box and a Decline booking button.");
 await anon.getByRole("button", { name: "Decline booking" }).click();
 await anon.getByText("You declined this booking").waitFor();
-await anon.close();
+await anon.context().close();
 
 await go("/");
-await page.getByRole("button", { name: "Hide" }).click();
-const declinedItem = page.locator(".list-link", { hasText: "Declined" }).filter({ hasText: "Northwind" }).first();
-await mark(page.getByRole("heading", { name: /Needs attention/ }), "Read: what needs a decision");
-await mark(declinedItem, "Declined, with the contact’s reason. Click to fix");
-await snap("j2-7-attention", "Declined and unanswered requests surface on the Overview");
+const attention = tile("Needs attention");
+const declinedItem = attention.getByRole("link").filter({ hasText: "Could you do the 20th" }).first();
+mark(attention.getByRole("heading").first(), "Read: what needs a decision");
+mark(declinedItem, "Declined, with the reason. Click Rebook", "below");
+await snap("j2-7-attention", "The Overview’s Needs attention tile groups declined and unanswered requests, showing the store’s decline reason and a Rebook action.");
 await declinedItem.click();
-await dialog().getByRole("heading", { name: "Details" }).waitFor();
+const panel = dialog();
+await panel.locator(".panel-next").waitFor();
 await page.waitForLoadState("networkidle");
-await dialog().getByLabel("Date", { exact: true }).fill("2027-01-20");
-await mark(dialog().locator("dl.kv").first(), "Status, contact and the decline reason");
-await mark(dialog().getByLabel("Date", { exact: true }), "Pick a new date");
-await mark(dialog().getByRole("button", { name: "Save details" }), "Saving sends a new request");
-await snap("j2-8-reschedule", "Rescheduling a declined event from its side panel");
-await dialog().getByRole("button", { name: "Save details" }).click();
-await page.locator(".toast").first().waitFor();
+await panel.getByLabel("Date", { exact: true }).fill("2027-01-20");
+await page.keyboard.press("Tab");
+mark(panel.locator(".panel-next"), "Next step: declined, with the reason");
+mark(panel.getByLabel("Date", { exact: true }), "Pick a new date");
+mark(panel.getByRole("button", { name: "Save and send request" }), "Saves and sends a new request");
+await snap(
+  "j2-8-reschedule",
+  "The event side panel opens on a “Declined by …” next-step card with a Reschedule button, and the Date, store and budget section open below it; saving a new date sends a fresh request.",
+);
+await panel.getByRole("button", { name: "Save and send request" }).click();
+await awaitToast();
 await page.keyboard.press("Escape");
 
 // ---------- 9.3 Staff events ----------
 await go("/");
-const noStaff = page.locator(".list-link", { hasText: "Confirmed, no staff" }).filter({ hasText: "Northwind" }).first();
-await mark(noStaff, "Click: confirmed event with no staff");
-await snap("j3-1-no-staff", "Overview lists confirmed events that still need staff");
+const noStaffGroup = page.getByRole("region", { name: /^Confirmed, no staff/ });
+const noStaff = noStaffGroup.getByRole("link").filter({ hasText: "Winter Kombucha" }).first();
+await noStaffGroup.waitFor();
+if (!(await noStaff.isVisible())) await attention.getByRole("button", { name: /^Assign staff/ }).click();
+mark(noStaff, "Click: confirmed, no staff yet", "below");
+await snap("j3-1-no-staff", "Needs attention also lists confirmed events that still have no staff, each with an Assign staff action.");
 await noStaff.click();
-await dialog().getByRole("heading", { name: "Staff (0)" }).waitFor();
+await panel.getByRole("heading", { name: "No one is assigned" }).waitFor();
 await page.waitForLoadState("networkidle");
-await dialog().getByLabel("Assign staff", { exact: true }).selectOption({ index: 1 });
-await dialog().getByLabel("Hours", { exact: true }).fill("5");
-await mark(dialog().getByLabel("Assign staff", { exact: true }), "Choose a staff member (rate shown)");
-await mark(dialog().getByRole("button", { name: "Assign" }), "Click");
-await snap("j3-2-assign", "Assigning staff with scheduled hours");
-await dialog().getByRole("button", { name: "Assign" }).click();
-await dialog().getByRole("heading", { name: "Staff (1)" }).waitFor();
-await page.waitForTimeout(500);
-await mark(dialog().getByRole("heading", { name: "Cost" }).locator("xpath=../.."), "Labour cost is added to the event automatically");
-await snap("j3-3-labour-cost", "Labour cost against the event budget");
+await pick(panel.getByRole("combobox", { name: "Assign staff" }), /./);
+await panel.getByLabel("Hours", { exact: true }).fill("5");
+// Picking someone scrolls the panel, which hides the next-step card under the panel header.
+await panel.locator(".panel-next").evaluate((el) => {
+  let box = el.parentElement;
+  while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
+  box?.scrollTo(0, 0);
+});
+mark(panel.locator(".panel-next").getByRole("button", { name: "Assign staff" }), "Next step: assign staff", "right");
+mark(panel.getByRole("combobox", { name: "Assign staff" }), "Pick someone (rate shown)");
+mark(panel.getByRole("button", { name: "Assign", exact: true }), "Click");
+await snap("j3-2-assign", "The side panel for a confirmed event leads with “No one is assigned”; the Staff section opens with a staff picker and scheduled hours.");
+await panel.getByRole("button", { name: "Assign", exact: true }).click();
+await panel.getByText("Confirmed and staffed").waitFor();
+await page.waitForLoadState("networkidle");
+const costFact = panel.locator(".panel-fact").filter({ has: page.locator("dt", { hasText: "Cost" }) });
+mark(costFact, "Labour cost added automatically");
+mark(panel.getByRole("button", { name: /^Staff 1 assigned/ }), "1 assigned, with labour cost");
+await snap("j3-3-labour-cost", "Once staff is assigned the next step reads “Confirmed and staffed” and the event’s cost against its budget includes the labour.");
+
+const addToCalendar = panel.getByRole("button", { name: "Add to calendar" });
+await addToCalendar.click();
+const calendarMenu = page.getByRole("menu");
+await calendarMenu.waitFor();
+mark(calendarMenu, "Pick a calendar to add to");
+await snap("n-4-add-to-calendar", "Confirmed events have an Add to calendar menu: Google Calendar, Google Calendar with a Meet link, Outlook.com or a downloadable .ics file.");
+await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
 
 await go("/staff");
-await mark(page.getByText(/Overlaps/).first(), "Double-booking warning");
-await snap("j3-4-staff-page", "Staff page: roster, rates, upcoming shifts and conflicts", { full: true });
+mark(page.getByText(/Overlaps/).first(), "Double-booking warning");
+await snap("j3-4-staff-page", "The Staff page lists the team with rates and upcoming shift counts, and upcoming shifts flag overlaps.", { full: true });
 
 // ---------- 9.4 Inventory and close-out ----------
 await go(`/campaigns/${campaignId}?tab=inventory`);
 await page.getByLabel("New item", { exact: true }).fill("Kombucha cans");
 await page.getByRole("button", { name: "Add item" }).click();
 await page.getByRole("heading", { name: "Quantity sent per event" }).waitFor();
-const sent = page.getByRole("spinbutton", { name: /Kombucha cans sent to/ });
+const sent = page.getByRole("textbox", { name: /Kombucha cans sent to/ });
 for (let i = 0; i < 4; i++) await sent.nth(i).fill(String(96 + i * 12));
-await mark(page.getByLabel("New item", { exact: true }), "Define items once per campaign");
-await mark(sent.first(), "Quantity sent, before each event");
-await mark(page.getByRole("button", { name: "Save quantities" }), "Click");
-await snap("j4-1-inventory", "Inventory tab: what goes out to each event");
+mark(page.getByLabel("New item", { exact: true }), "Define items once per campaign");
+mark(sent.first(), "Quantity sent, before each event");
+mark(page.getByRole("button", { name: "Save quantities" }), "Click");
+await snap("j4-1-inventory", "The Inventory tab defines items for the campaign and records how many go out to each event; a save bar appears once quantities change.");
 await page.getByRole("button", { name: "Save quantities" }).click();
-await page.locator(".toast").first().waitFor();
+await awaitToast();
 
 await go("/");
-const waiting = page.locator(".list-link", { hasText: "waiting for results" });
-await mark(waiting, "Click: events whose date has passed");
-await snap("j4-2-needs-results", "Events move to “Needs results” automatically after they end");
+const waiting = attention.getByRole("link", { name: /waiting for results/ });
+mark(waiting, "Click: events whose date has passed");
+await snap("j4-2-needs-results", "Events whose date has passed move to Needs results automatically, and Needs attention links to them with Enter results.");
 await waiting.click();
-await page.setViewportSize({ width: 2200, height: 760 });
-await page.getByRole("heading", { name: "Close out events" }).waitFor();
+await page.getByRole("heading", { name: "Close out", exact: true }).waitFor();
 await page.waitForLoadState("networkidle");
 const grid = page.locator("table.table-sticky").first();
 const row = grid.locator("tbody tr").first();
@@ -262,85 +310,131 @@ await row.locator('input[data-col="interactions"]').fill("310");
 await row.locator('input[data-col="samples"]').fill("260");
 await row.locator('input[data-col="leads"]').fill("12");
 await row.locator('input[data-col="notes"]').fill("Steady traffic after 2pm");
-await mark(row.locator("td").nth(1), "Actual hours (blank = as scheduled)");
-await mark(row.locator('input[data-col="travel"]'), "Expenses by category");
-await mark(row.getByRole("button", { name: "Save" }), "Enter or click to save the row");
-await snap("j4-3-closeout", "Close-out grid: one row per event, keyboard friendly");
+mark(row.locator("td").nth(1), "Actual hours (blank = as scheduled)");
+mark(row.locator('input[data-col="travel"]'), "Expenses by category");
+mark(leftInputs.first(), "Inventory left after the event");
+await snap("j4-3-closeout", "The Close out page is a grid with one row per event (hours, expenses, inventory left, results, notes); Enter or Save saves a row.");
 await row.getByRole("button", { name: "Save" }).click();
-await page.getByText("Saved").first().waitFor();
-await mark(page.getByText("Saved").first(), "Row saved, event is Complete");
-await snap("j4-4-closeout-saved", "Saved rows stay in place so you keep your position");
-await page.setViewportSize({ width: 1280, height: 800 });
+await row.getByText("Saved").waitFor();
+await row.getByText("Saved").scrollIntoViewIfNeeded();
+mark(row.getByText("Saved"), "Row saved, event is Complete");
+await snap("j4-4-closeout-saved", "Saved rows stay in place, greyed out and marked Saved, so you keep your position in the grid.");
 
 // ---------- 9.5 Monitor a campaign ----------
 await go("/campaigns/1");
-await mark(page.locator(".stats"), "Completion, confirmation rate, budget used, headline KPI, margin");
-await snap("j5-1-campaign-kpis", "Campaign header and KPI strip");
+mark(page.getByRole("region", { name: "Campaign KPIs" }), "Read: five campaign KPIs");
+await snap("j5-1-campaign-kpis", "The campaign header shows status, client, dates and goal over a KPI strip, then tabs and the Next card.");
 await go("/campaigns/1?tab=budget");
-await mark(page.getByRole("heading", { name: "Cost by category" }), "Highest cost categories first");
-await mark(page.getByRole("heading", { name: /Events over budget/ }), "Events over budget");
-await snap("j5-2-budget", "Budget tab", { full: true });
+mark(page.getByLabel("Budget breakdown", { exact: true }), "Left to spend, labour share");
+mark(page.getByRole("heading", { name: "Cost by category" }), "Highest cost categories first", "right");
+mark(page.getByRole("heading", { name: /^Events over budget/ }), "Events over budget", "right");
+await snap("j5-2-budget", "The Budget tab shows what is left to spend, labour share and events over budget, then cost by category.", { full: true });
 await go("/campaigns/1?tab=performance");
-await mark(page.getByRole("heading", { name: "By location" }), "Locations ranked best to worst");
-await snap("j5-3-performance", "Performance tab", { full: true });
+mark(page.getByRole("heading", { name: "By store" }), "Stores ranked best to worst", "right");
+await snap("j5-3-performance", "The Performance tab totals results and ranks stores by the campaign’s headline KPI.", { full: true });
 
 // ---------- 9.6 Client report ----------
 await go("/campaigns/1");
-await mark(page.getByRole("button", { name: "Generate report" }), "Click");
-await snap("j6-1-generate", "Generate report from the campaign header");
+mark(page.locator("a[data-slot=button]", { hasText: "Report" }), "Click for the client report");
+await snap("j6-1-generate", "There is no Generate report button any more: the Report link in the campaign header (or the Report tab) opens the report.");
 await go("/campaigns/1?tab=report");
-await mark(page.getByRole("button", { name: "Export PDF" }), "Save as PDF to send to the client");
-await mark(page.getByRole("link", { name: /Export event data/ }), "Event-level CSV");
-await snap("j6-2-report", "Report preview");
+mark(page.getByRole("button", { name: "Export PDF" }), "Save as PDF for the client");
+mark(page.getByRole("link", { name: "Export CSV" }), "Event-level CSV", "below");
+await snap("j6-2-report", "The Report tab previews a client-safe report (fees, margin and staff rates hidden) with Export PDF and Export CSV.");
 await page.emulateMedia({ media: "print" });
-await page.screenshot({ path: `${OUT}/j6-3-report-print.jpg`, type: "jpeg", quality: 82, fullPage: true });
-index.push({ file: "j6-3-report-print.jpg", note: "What prints: the client report only" });
+await page.screenshot({ path: `${OUT}/j6-3-report-print.jpg`, ...JPEG, fullPage: true });
+index.push({ file: "j6-3-report-print.jpg", note: "What prints from Export PDF: only the client report, without the app’s navigation or controls." });
 await page.emulateMedia({ media: "screen" });
 
 // ---------- 9.7 Review profitability ----------
 await go("/");
-await mark(page.getByRole("heading", { name: "Campaigns", exact: true }).locator("xpath=../.."), "Lowest margin first");
-await snap("j7-1-campaigns-table", "Overview campaigns table");
-await page.getByRole("heading", { name: "Profit margin by client" }).scrollIntoViewIfNeeded();
-await mark(page.locator(".chart"), "Margin by client");
-await snap("j7-2-margin-chart", "Profit margin by client");
+await tile("Campaigns").evaluate((el) => el.scrollIntoView({ block: "center" }));
+mark(tile("Campaigns"), "Status, progress, budget, margin");
+await snap("j7-1-campaigns-table", "The Overview’s Campaigns tile lists each campaign with status, events done, budget used and margin.");
+mark(tile("Margin by client"), "Margin by client");
+await snap("j7-2-margin-chart", "The Margin by client tile charts each client’s margin, lowest first.");
 await go("/campaigns/2?tab=budget");
-await mark(page.locator(".stats").first(), "Where the cost went");
-await snap("j7-3-low-margin", "Low-margin campaign, budget tab");
+mark(page.getByLabel("Budget breakdown", { exact: true }), "Over budget, and where the cost went");
+await snap("j7-3-low-margin", "A low-margin campaign’s Budget tab shows it over its cost budget and where the money went.");
 
 // ---------- P1 and supporting screens ----------
 await go("/campaigns");
-await page.getByLabel("Compare Campus Snack Tour", { exact: true }).check();
-await page.getByLabel("Compare Fall Retail Sampling", { exact: true }).check();
-await mark(page.getByRole("button", { name: /Compare/ }), "Select two or more, then Compare");
-await mark(page.getByLabel("Client", { exact: true }), "Client filter");
-await snap("p1-1-campaigns", "Campaigns list with client filter and compare");
-await page.getByRole("button", { name: /Compare/ }).click();
+await page.getByRole("checkbox", { name: "Select Campus Snack Tour" }).check();
+await page.getByRole("checkbox", { name: "Select Fall Retail Sampling" }).check();
+const compare = page.getByRole("button", { name: /^Compare/ });
+mark(compare, "Select two or more, then Compare");
+mark(page.getByRole("button", { name: "Filters" }), "Filter by client, status, dates");
+await snap("p1-1-campaigns", "The Campaigns list has search and a Filters menu (client, status, dates and more); ticking rows opens a selection bar with Compare.");
+await compare.click();
 await page.getByRole("heading", { name: "Compare campaigns" }).waitFor();
-await snap("p1-2-compare", "Side-by-side campaign comparison", { full: true });
+await page.waitForLoadState("networkidle");
+await snap("p1-2-compare", "Compare campaigns lines the selected campaigns up side by side: progress, money, results and unit cost.", { full: true });
 
 await go("/campaigns/1");
-await page.getByRole("button", { name: "Duplicate" }).click();
+await page.getByRole("button", { name: "Campaign actions" }).click();
+await page.getByRole("menuitem", { name: "Duplicate campaign" }).click();
 await dialog().getByLabel("New start date", { exact: true }).fill("2027-04-05");
-await mark(dialog().getByLabel("New start date", { exact: true }), "Every event shifts by the same number of days");
-await snap("p1-3-duplicate", "Duplicate a campaign");
+await page.keyboard.press("Tab");
+mark(dialog().getByLabel("New start date", { exact: true }), "Every event shifts by the same days");
+await snap("p1-3-duplicate", "Duplicate campaign now lives in the campaign’s ⋯ menu; the dialog asks for a new start date and shifts every event by the same number of days.");
 await page.keyboard.press("Escape");
 
 await page.getByRole("button", { name: "Ask a question" }).click();
 await dialog().getByRole("heading", { name: "Ask a question" }).waitFor();
-await mark(dialog().locator(".notice, .stack-sm").first(), "Plain-English questions, read-only");
-await snap("p1-4-ask", "AI question panel (turned on with an Anthropic API key)");
+await page.waitForLoadState("networkidle");
+mark(dialog().getByText(/Questions aren.t set up/), "Off until an API key is added", "below");
+mark(dialog().getByLabel("Question", { exact: true }), "Plain-English questions, read-only");
+await snap("p1-4-ask", "The Ask a question side panel answers from campaign data; without an Anthropic API key it shows as turned off.");
 await page.keyboard.press("Escape");
 
 await go("/events");
-await mark(page.getByLabel("Status", { exact: true }), "Filter by status, client, campaign, location and dates");
-await snap("s-1-events", "Events page: every event across campaigns");
-await go("/locations/1");
-await snap("s-2-location", "Location page: contact, upcoming and past events, results", { full: true });
+await page.getByRole("heading", { name: "Calendar", exact: true }).waitFor();
+await page.getByRole("group", { name: "View" }).getByRole("button", { name: "List" }).click();
+mark(page.getByRole("button", { name: "Filters" }), "Filter by status, campaign, store, dates");
+mark(page.getByRole("group", { name: "View" }), "Month, week or list");
+await snap("s-1-events", "The old Events page is now Calendar (/events redirects there); its List view shows every event across campaigns with search and filters.");
+
+await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Month" }).click();
+mark(page.getByRole("grid").getByRole("link").first(), "Click an event to open it", "below");
+mark(page.getByRole("group", { name: "Campaigns" }), "Show or hide campaigns");
+mark(page.getByRole("button", { name: "Next month" }), "Change month");
+await snap(
+  "n-1-calendar-month",
+  "Calendar month view: each chip shows time, campaign, store and a status icon, outlined and filled in its status colour; the legend toggles campaigns on and off.",
+);
+await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Week" }).click();
+await page.getByRole("button", { name: "Next week" }).click();
+await page.waitForLoadState("networkidle");
+mark(page.getByRole("group", { name: "View" }), "Switch views");
+await snap("n-2-calendar-week", "Calendar week view: events laid out by day and time so overlaps and gaps are easy to see.");
+
+await go("/stores");
+await page.getByRole("region", { name: "Map of stores" }).waitFor();
+await page.waitForTimeout(2000);
+mark(page.getByRole("group", { name: "Show only" }), "Only stores with upcoming events");
+mark(page.getByRole("region", { name: "Map of stores" }), "Map: clusters zoom in on click");
+await snap("n-3-stores-map", "Stores (replaces Locations) lists every store with its next event beside a map of pins and clusters; solid pins have an upcoming event and dotted pins are approximate locations.");
+await go("/stores/1");
+await page.waitForTimeout(2000);
+mark(page.getByRole("button", { name: "Edit", exact: true }), "Edit address and contact");
+await snap("s-2-location", "A store page: address, contact, a small map, totals, and upcoming and past events.", { full: true });
+
 await go("/settings");
-await mark(page.getByRole("button", { name: "Reset demo data" }), "Shared demo: reset for everyone");
-await mark(page.getByLabel("Logo", { exact: true }), "Agency logo for reports");
-await snap("s-3-settings", "Settings: demo reset, agency details, logo, email outbox");
+// The outbox lists every email, so a search keeps the full-page shot to a readable length.
+await page.getByRole("searchbox", { name: "Search emails" }).fill("Reminder");
+await page.waitForFunction(() => {
+  const rows = [...document.querySelectorAll("main table tbody tr")];
+  return rows.length > 0 && rows.every((r) => r.textContent?.includes("Reminder"));
+});
+mark(page.getByRole("searchbox", { name: "Search emails" }), "Every email the app sent");
+mark(page.getByRole("button", { name: "Reset demo data" }), "Shared demo: reset for everyone");
+mark(page.getByRole("button", { name: "Logo" }), "Agency logo for reports");
+await snap("s-3-settings", "Settings: agency details and logo, the email outbox (searched here for “Reminder” to keep the shot short), and a demo reset at the bottom.", { full: true });
+
+const dark = await newPage("dark");
+await go("/", dark);
+await shoot(dark, "n-5-dark-overview", "The Overview in the dark theme, picked from the Appearance switch at the bottom of the sidebar.");
+await dark.context().close();
 
 writeFileSync(`${OUT}/index.json`, JSON.stringify({ campaignId, index }, null, 2));
 await browser.close();
