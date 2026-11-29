@@ -499,12 +499,21 @@ type CompareRow = {
   warnB?: boolean;
   higherBetter?: boolean | null;
   diffFmt?: (absDiff: number) => string;
+  /** Formats the winning side's advantage unambiguously, e.g. "5 fewer" or "$1.20 less". */
+  winText?: (absDiff: number) => string;
 };
 
 function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }) {
   const [showBars, setShowBars] = useState(true);
   const overA = a.cost_budget > 0 && a.metrics.cost > a.cost_budget;
   const overB = b.cost_budget > 0 && b.metrics.cost > b.cost_budget;
+
+  const overCountCell = (c: CampaignSummary) => (
+    <>
+      <Over when={c.metrics.eventsOverBudget > 0}>{num(c.metrics.eventsOverBudget)}</Over>
+      {c.metrics.liveEvents > 0 && <span className="small muted"> of {num(c.metrics.liveEvents)}</span>}
+    </>
+  );
 
   const groups: { title: string; rows: CompareRow[] }[] = [
     {
@@ -526,7 +535,7 @@ function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }
           numA: a.metrics.completion,
           numB: b.metrics.completion,
           higherBetter: true,
-          diffFmt: formatPts,
+          winText: (d) => `+${formatPts(d)}`,
         },
         {
           label: "Stores confirmed",
@@ -535,16 +544,16 @@ function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }
           numA: a.metrics.confirmationRate,
           numB: b.metrics.confirmationRate,
           higherBetter: true,
-          diffFmt: formatPts,
+          winText: (d) => `+${formatPts(d)}`,
         },
       ],
     },
     {
       title: "Money",
       rows: [
-        { label: "Client pays", renderA: money(a.client_pays), renderB: money(b.client_pays), numA: a.client_pays, numB: b.client_pays, higherBetter: true, diffFmt: money },
+        { label: "Client pays", renderA: money(a.client_pays), renderB: money(b.client_pays), numA: a.client_pays, numB: b.client_pays, higherBetter: true, winText: (d) => `+${money(d)}` },
         { label: "Cost budget", renderA: money(a.cost_budget), renderB: money(b.cost_budget), numA: a.cost_budget, numB: b.cost_budget, higherBetter: null, diffFmt: money },
-        { label: "Cost so far", renderA: money(a.metrics.cost), renderB: money(b.metrics.cost), numA: a.metrics.cost, numB: b.metrics.cost, higherBetter: false, diffFmt: money },
+        { label: "Cost so far", renderA: money(a.metrics.cost), renderB: money(b.metrics.cost), numA: a.metrics.cost, numB: b.metrics.cost, higherBetter: false, winText: (d) => `${money(d)} less` },
         {
           label: "Budget used",
           renderA: <Over when={overA}>{pct(a.metrics.budgetUtilization)}</Over>,
@@ -554,18 +563,18 @@ function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }
           warnA: overA,
           warnB: overB,
           higherBetter: false,
-          diffFmt: formatPts,
+          winText: (d) => `${formatPts(d)} lower`,
         },
         {
           label: "Events over budget",
-          renderA: <Over when={a.metrics.eventsOverBudget > 0}>{num(a.metrics.eventsOverBudget)}</Over>,
-          renderB: <Over when={b.metrics.eventsOverBudget > 0}>{num(b.metrics.eventsOverBudget)}</Over>,
+          renderA: overCountCell(a),
+          renderB: overCountCell(b),
           numA: a.metrics.eventsOverBudget,
           numB: b.metrics.eventsOverBudget,
           warnA: a.metrics.eventsOverBudget > 0,
           warnB: b.metrics.eventsOverBudget > 0,
           higherBetter: false,
-          diffFmt: num,
+          winText: (d) => `${num(d)} fewer`,
         },
         {
           label: "Labour share of cost",
@@ -583,24 +592,24 @@ function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }
           numA: a.metrics.cost > 0 ? a.metrics.profitMargin : null,
           numB: b.metrics.cost > 0 ? b.metrics.profitMargin : null,
           higherBetter: true,
-          diffFmt: formatPts,
+          winText: (d) => `+${formatPts(d)}`,
         },
       ],
     },
     {
       title: "Results",
       rows: [
-        { label: "Interactions", renderA: num(a.metrics.results.interactions), renderB: num(b.metrics.results.interactions), numA: a.metrics.results.interactions, numB: b.metrics.results.interactions, higherBetter: true, diffFmt: num },
-        { label: "Samples", renderA: num(a.metrics.results.samples), renderB: num(b.metrics.results.samples), numA: a.metrics.results.samples, numB: b.metrics.results.samples, higherBetter: true, diffFmt: num },
-        { label: "Leads", renderA: num(a.metrics.results.leads), renderB: num(b.metrics.results.leads), numA: a.metrics.results.leads, numB: b.metrics.results.leads, higherBetter: true, diffFmt: num },
+        { label: "Interactions", renderA: num(a.metrics.results.interactions), renderB: num(b.metrics.results.interactions), numA: a.metrics.results.interactions, numB: b.metrics.results.interactions, higherBetter: true, winText: (d) => `+${num(d)}` },
+        { label: "Samples", renderA: num(a.metrics.results.samples), renderB: num(b.metrics.results.samples), numA: a.metrics.results.samples, numB: b.metrics.results.samples, higherBetter: true, winText: (d) => `+${num(d)}` },
+        { label: "Leads", renderA: num(a.metrics.results.leads), renderB: num(b.metrics.results.leads), numA: a.metrics.results.leads, numB: b.metrics.results.leads, higherBetter: true, winText: (d) => `+${num(d)}` },
       ],
     },
     {
       title: "Unit cost",
       rows: [
-        { label: "Cost per interaction", renderA: unitMoney(a.metrics.costPerInteraction), renderB: unitMoney(b.metrics.costPerInteraction), numA: a.metrics.costPerInteraction, numB: b.metrics.costPerInteraction, higherBetter: false, diffFmt: unitMoney },
-        { label: "Cost per sample", renderA: unitMoney(a.metrics.costPerSample), renderB: unitMoney(b.metrics.costPerSample), numA: a.metrics.costPerSample, numB: b.metrics.costPerSample, higherBetter: false, diffFmt: unitMoney },
-        { label: "Cost per lead", renderA: unitMoney(a.metrics.costPerLead), renderB: unitMoney(b.metrics.costPerLead), numA: a.metrics.costPerLead, numB: b.metrics.costPerLead, higherBetter: false, diffFmt: unitMoney },
+        { label: "Cost per interaction", renderA: unitMoney(a.metrics.costPerInteraction), renderB: unitMoney(b.metrics.costPerInteraction), numA: a.metrics.costPerInteraction, numB: b.metrics.costPerInteraction, higherBetter: false, winText: (d) => `${unitMoney(d)} less` },
+        { label: "Cost per sample", renderA: unitMoney(a.metrics.costPerSample), renderB: unitMoney(b.metrics.costPerSample), numA: a.metrics.costPerSample, numB: b.metrics.costPerSample, higherBetter: false, winText: (d) => `${unitMoney(d)} less` },
+        { label: "Cost per lead", renderA: unitMoney(a.metrics.costPerLead), renderB: unitMoney(b.metrics.costPerLead), numA: a.metrics.costPerLead, numB: b.metrics.costPerLead, higherBetter: false, winText: (d) => `${unitMoney(d)} less` },
       ],
     },
   ];
@@ -659,17 +668,17 @@ function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }
                   const bWins = diff != null && !tied && r.higherBetter != null ? !aWins : false;
 
                   let deltaNode: ReactNode = <span className="muted">{DASH}</span>;
-                  if (both && r.diffFmt) {
+                  if (both && (r.winText || r.diffFmt)) {
                     if (tied) {
                       deltaNode = <span className="muted">{r.higherBetter == null ? "Same" : "Tied"}</span>;
-                    } else if (r.higherBetter == null) {
+                    } else if (r.higherBetter == null && r.diffFmt) {
                       deltaNode = <span className="muted">Δ {r.diffFmt(Math.abs(diff!))}</span>;
-                    } else {
+                    } else if (r.winText) {
                       deltaNode = (
                         <span className="cmp-delta-tag">
                           <span className="cmp-swatch" data-side={aWins ? "a" : "b"} data-shape="dot" aria-hidden="true" />
                           <span>
-                            {aWins ? "A" : "B"} by {r.diffFmt(Math.abs(diff!))}
+                            {aWins ? "A" : "B"} · {r.winText(Math.abs(diff!))}
                           </span>
                         </span>
                       );
@@ -679,6 +688,9 @@ function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }
                   const magA = Math.max(0, r.numA ?? 0);
                   const magB = Math.max(0, r.numB ?? 0);
                   const maxMag = Math.max(magA, magB);
+                  // Keep warning bars prominent on the worse side rather than dimming the larger problem.
+                  const muteA = r.warnA ? (r.warnB ? aWins : false) : bWins;
+                  const muteB = r.warnB ? (r.warnA ? bWins : false) : aWins;
 
                   return (
                     <tr key={r.label}>
@@ -693,7 +705,7 @@ function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }
                                   className="cmp-butterfly-fill"
                                   data-side="a"
                                   data-warn={r.warnA || undefined}
-                                  data-muted={bWins || undefined}
+                                  data-muted={muteA || undefined}
                                   style={{ width: `${(magA / maxMag) * 100}%` }}
                                 />
                               </div>
@@ -703,7 +715,7 @@ function FullBreakdownTable({ a, b }: { a: CampaignSummary; b: CampaignSummary }
                                   className="cmp-butterfly-fill"
                                   data-side="b"
                                   data-warn={r.warnB || undefined}
-                                  data-muted={aWins || undefined}
+                                  data-muted={muteB || undefined}
                                   style={{ width: `${(magB / maxMag) * 100}%` }}
                                 />
                               </div>
