@@ -2,11 +2,12 @@ import { useNavigate } from "react-router";
 import type { CampaignSummary, Client } from "../../shared/api.ts";
 import { CAMPAIGN_STATUSES, CAMPAIGN_STATUS_LABEL, GOAL_LABEL, PRIMARY_GOALS } from "../../shared/domain.ts";
 import { useApi } from "../api.ts";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip.tsx";
 import { Button, ButtonLink } from "../ui/controls.tsx";
 import { LoadError, Loading, useSelection } from "../ui/data.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
 import { type FilterDef, useFilters } from "../ui/filters.ts";
-import { CompareIcon, PlusIcon } from "../ui/icons.tsx";
+import { CompareIcon, InfoIcon, PlusIcon } from "../ui/icons.tsx";
 import { PageHeader, Section } from "../ui/layout.tsx";
 import { numberBounds, PERCENT_UNIT } from "../ui/RangeSlider.tsx";
 import { SelectionBar } from "../ui/SelectionBar.tsx";
@@ -92,7 +93,26 @@ export function CampaignsPage() {
         }
       />
       <Section title="All campaigns">
-        <FilterBar filters={filters} searchLabel="Search campaigns" count={plural(rows.length, "campaign")} />
+        <FilterBar
+          filters={filters}
+          searchLabel="Search campaigns"
+          count={plural(rows.length, "campaign")}
+          afterFilter={
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button type="button" className="filter-help" aria-label="How to compare campaigns">
+                    <InfoIcon aria-hidden="true" />
+                    <span>How to compare</span>
+                  </button>
+                }
+              />
+              <TooltipContent side="bottom" align="start">
+                Check 2 or more campaigns in the table below, then click Compare in the bottom bar.
+              </TooltipContent>
+            </Tooltip>
+          }
+        />
         <CampaignTable campaigns={rows} selection={selection} empty={campaigns.data.length === 0 ? "No campaigns yet" : "No campaigns match"} />
       </Section>
       <SelectionBar count={count} noun="campaign" onClear={selection.clear}>
