@@ -38,6 +38,7 @@ import {
   PencilSimpleIcon,
   PhoneIcon as PhosphorPhoneIcon,
   PlusIcon as PhosphorPlusIcon,
+  PushPinIcon as PhosphorPushPinIcon,
   SquaresFourIcon,
   StorefrontIcon,
   SunIcon,
@@ -104,6 +105,7 @@ export const InventoryIcon = sharedIcon(PackageIcon, "InventoryIcon");
 export const EditIcon = sharedIcon(PencilSimpleIcon, "EditIcon");
 export const PhoneIcon = sharedIcon(PhosphorPhoneIcon, "PhoneIcon");
 export const PlusIcon = sharedIcon(PhosphorPlusIcon, "PlusIcon");
+export const BaselinePinIcon = sharedIcon(PhosphorPushPinIcon, "BaselinePinIcon");
 export const ResetIcon = sharedIcon(ArrowCounterClockwiseIcon, "ResetIcon");
 export const SearchIcon = sharedIcon(MagnifyingGlassIcon, "SearchIcon");
 export const SendIcon = sharedIcon(PaperPlaneTiltIcon, "SendIcon");
