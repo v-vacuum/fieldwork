@@ -140,14 +140,16 @@
 /* Events, however they're drawn */
 
 .cal-event {
+  --cal-status-color: var(--tone-neutral-solid);
+  --cal-status-bg: var(--bg);
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   padding-inline: var(--space-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--cal-status-color);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--cal-status-bg);
   color: var(--text);
   font-size: var(--size-sm);
   line-height: 16px;
@@ -158,7 +160,6 @@
 
 .cal-event[data-standing="open"] {
   border-style: dashed;
-  border-color: var(--border-strong);
 }
 
 .cal-event[data-standing="off"] .cal-chip-store {
@@ -166,13 +167,12 @@
 }
 
 .cal-event[data-status="cancelled"] {
-  background: var(--surface);
+  --cal-status-bg: var(--surface);
   color: var(--text-muted);
 }
 
 .cal-event:hover {
-  border-color: var(--border-strong);
-  background: var(--hover);
+  background: color-mix(in oklch, var(--cal-status-bg) 88%, var(--cal-status-color));
 }
 
 .cal-event:focus-visible {
@@ -195,23 +195,34 @@
   stroke-width: 2;
 }
 
-.cal-event[data-status="requested"] .lucide,
-.cal-event[data-status="no_response"] .lucide {
-  color: var(--tone-amber-text);
+.cal-event .lucide {
+  color: var(--cal-status-color);
 }
 
-.cal-event[data-status="confirmed"] .lucide,
-.cal-event[data-status="complete"] .lucide {
-  color: var(--tone-green-text);
+.cal-event[data-status="requested"],
+.cal-event[data-status="no_response"] {
+  --cal-status-color: var(--tone-amber-solid);
+  --cal-status-bg: var(--tone-amber-bg);
 }
 
-.cal-event[data-status="declined"] .lucide,
-.cal-event[data-status="cancelled"] .lucide {
-  color: var(--tone-red-text);
+.cal-event[data-status="confirmed"],
+.cal-event[data-status="complete"] {
+  --cal-status-color: var(--tone-green-solid);
+  --cal-status-bg: var(--tone-green-bg);
 }
 
-.cal-event[data-status="needs_results"] .lucide {
-  color: var(--tone-violet-text);
+.cal-event[data-status="declined"],
+.cal-event[data-status="cancelled"] {
+  --cal-status-color: var(--tone-red-solid);
+}
+
+.cal-event[data-status="declined"] {
+  --cal-status-bg: var(--tone-red-bg);
+}
+
+.cal-event[data-status="needs_results"] {
+  --cal-status-color: var(--tone-violet-solid);
+  --cal-status-bg: var(--tone-violet-bg);
 }
 
 .cal-chip-top {

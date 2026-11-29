@@ -73,7 +73,7 @@ function EventLink({
       data-event={e.id}
       data-tone={campaignTone(e.campaign_id)}
       data-standing={standingOf(e)}
-      data-status={e.status}
+      data-status={eventDisplayStatus(e)}
       data-dragging={dragging || undefined}
       draggable={movable}
       onFocus={() => onActivate(e.date)}
@@ -148,7 +148,7 @@ export function EventRow({ event: e, onOpen }: { event: EventSummary; onOpen?: (
       data-event={e.id}
       data-tone={campaignTone(e.campaign_id)}
       data-standing={standingOf(e)}
-      data-status={e.status}
+      data-status={eventDisplayStatus(e)}
       onClick={onOpen}
     >
       <span className="cal-chip-top">
